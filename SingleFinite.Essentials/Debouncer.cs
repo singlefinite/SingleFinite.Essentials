@@ -44,9 +44,15 @@ public sealed class Debouncer : IDisposable
     private Timer? _timer = null;
 
     /// <summary>
+    /// Identifies the pending request for both timer and cancellation
+    /// callbacks.
+    /// </summary>
+    private Action? _pendingAction;
+
+    /// <summary>
     /// Registration for scope cancellation listener.
     /// </summary>
-    private CancellationTokenRegistration? _cancelRegistration = null;
+    private CancellationTokenRegistration _cancelRegistration;
 
     /// <summary>
     /// A default scope that can be used.
@@ -127,8 +133,6 @@ public sealed class Debouncer : IDisposable
         ITaskDispatcher? dispatcher
     )
     {
-        _disposeState.ThrowIfDisposed();
-
         var resolvedScope = scope ?? TaskContext.Scope ?? _defaultScope;
         var resolvedDispatcher = dispatcher;
         if (scope is null && dispatcher is null)
@@ -136,23 +140,24 @@ public sealed class Debouncer : IDisposable
 
         lock (_timerLock)
         {
-            _timer?.Dispose();
-            _cancelRegistration?.Dispose();
+            _disposeState.ThrowIfDisposed();
+            ClearPending();
+
+            Action pendingAction = () => resolvedScope.Run(
+                function: function,
+                dispatcher: resolvedDispatcher
+            );
 
             _timer = new(
                 callback: OnTimeout,
-                state: () =>
-                {
-                    resolvedScope.Run(
-                        function: function,
-                        dispatcher: resolvedDispatcher
-                    );
-                },
+                state: pendingAction,
                 dueTime: delay,
                 period: Timeout.InfiniteTimeSpan
             );
-
-            _cancelRegistration = resolvedScope.CancellationToken.Register(Cancel);
+            _pendingAction = pendingAction;
+            _cancelRegistration = resolvedScope.CancellationToken.Register(
+                () => TryClearPending(pendingAction)
+            );
         }
     }
 
@@ -162,11 +167,40 @@ public sealed class Debouncer : IDisposable
     public void Cancel()
     {
         lock (_timerLock)
+            ClearPending();
+    }
+
+    /// <summary>
+    /// Call only while holding _timerLock. Unregister avoids waiting on a
+    /// cancellation callback that may itself be waiting for the lock.
+    /// </summary>
+    private void ClearPending()
+    {
+        _pendingAction = null;
+        _timer?.Dispose();
+        _timer = null;
+        _cancelRegistration.Unregister();
+        _cancelRegistration = default;
+    }
+
+    /// <summary>
+    /// Clear a pending action.
+    /// </summary>
+    /// <param name="action">
+    /// The action to clear if it's currently pending.
+    /// </param>
+    /// <returns>
+    /// true if the action was pending and cleared, false otherwise.
+    /// </returns>
+    private bool TryClearPending(Action action)
+    {
+        lock (_timerLock)
         {
-            _timer?.Dispose();
-            _timer = null;
-            _cancelRegistration?.Dispose();
-            _cancelRegistration = null;
+            if (!ReferenceEquals(_pendingAction, action))
+                return false;
+
+            ClearPending();
+            return true;
         }
     }
 
@@ -190,11 +224,8 @@ public sealed class Debouncer : IDisposable
     /// <param name="state">The debounce info to process.</param>
     private void OnTimeout(object? state)
     {
-        if (state is not Action action)
-            return;
-
-        Cancel();
-        action();
+        if (state is Action action && TryClearPending(action))
+            action();
     }
 
     #endregion

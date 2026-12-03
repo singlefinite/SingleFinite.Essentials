@@ -126,6 +126,48 @@ public class DebouncerTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Replacing_Debounce_During_Old_Scope_Cancellation_Keeps_Replacement()
+    {
+        using var debouncer = new Debouncer();
+        using var oldScope = new TaskScope();
+        using var newScope = new TaskScope();
+        using var releaseCancellation = new ManualResetEventSlim();
+        var cancellationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var replacementRan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(5);
+
+        debouncer.Debounce(() => Assert.Fail("The replaced callback ran."),
+            Timeout.InfiniteTimeSpan, oldScope);
+
+        // Cancellation invokes the newest registration first.
+        using var registration = oldScope.CancellationToken.Register(() =>
+        {
+            cancellationStarted.SetResult();
+            releaseCancellation.Wait(
+                timeout: timeout,
+                cancellationToken: testContext.CancellationToken
+            );
+        });
+        var cancellation = Task.Run(
+            action: oldScope.Cancel,
+            cancellationToken: testContext.CancellationToken
+        );
+
+        try
+        {
+            await cancellationStarted.Task.WaitAsync(timeout, testContext.CancellationToken);
+            debouncer.Debounce(replacementRan.SetResult, TimeSpan.Zero, newScope);
+        }
+        finally
+        {
+            releaseCancellation.Set();
+        }
+
+        await cancellation.WaitAsync(timeout, testContext.CancellationToken);
+        await replacementRan.Task.WaitAsync(timeout, testContext.CancellationToken);
+    }
+
+    [TestMethod]
     public async Task Dispose_Ends_Debounce()
     {
         var observedNames = new List<string>();
