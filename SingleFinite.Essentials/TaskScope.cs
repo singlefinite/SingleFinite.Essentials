@@ -195,10 +195,16 @@ public sealed class TaskScope : ICancelableTaskScope, IDisposable
     /// </summary>
     private void OnDispose()
     {
-        _cancellationTokenSource.Cancel();
-        _cancellationTokenSource.Dispose();
-        _parentDisposeRegistration.Unregister();
-        _taskRegistry.Close();
+        try
+        {
+            _cancellationTokenSource.Cancel();
+        }
+        finally
+        {
+            _cancellationTokenSource.Dispose();
+            _parentDisposeRegistration.Unregister();
+            _taskRegistry.Close();
+        }
     }
 
     #endregion

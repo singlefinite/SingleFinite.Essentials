@@ -317,6 +317,22 @@ public class TaskScopeTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task TaskScope_Cancel_Completes_When_A_Callback_Throws()
+    {
+        using var scope = new TaskScope();
+        var callbackException = new InvalidOperationException("Cancellation callback failed.");
+        using var registration = scope.CancellationToken.Register(() => throw callbackException);
+
+        var exception = Assert.ThrowsExactly<AggregateException>(scope.Cancel);
+
+        Assert.AreSame(callbackException, exception.InnerException);
+        await scope.Task.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken);
+
+        var job = scope.Run(() => Assert.Fail("A canceled scope should reject new work."));
+        Assert.IsTrue(job.Task.IsCanceled);
+    }
+
+    [TestMethod]
     public async Task TaskScope_Run_After_Cancel()
     {
         var scope = new TaskScope(
