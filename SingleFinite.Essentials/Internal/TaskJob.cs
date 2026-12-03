@@ -37,7 +37,8 @@ internal class TaskJob<TResult> : ITaskJob<TResult>
     /// <summary>
     /// Holds the task completion source.
     /// </summary>
-    private readonly TaskCompletionSource<TResult> _taskCompletionSource = new();
+    private readonly TaskCompletionSource<TResult> _taskCompletionSource =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
     /// Used to control access to the state.
@@ -48,6 +49,16 @@ internal class TaskJob<TResult> : ITaskJob<TResult>
     /// Set to true when this job has completed.
     /// </summary>
     private bool _isComplete = false;
+
+    /// <summary>
+    /// Set to true when this job has been started.
+    /// </summary>
+    private bool _isStarted = false;
+
+    /// <summary>
+    /// Set to true when this job is in the process of being canceled.
+    /// </summary>
+    private bool _isCanceling = false;
 
     #endregion
 
@@ -88,7 +99,50 @@ internal class TaskJob<TResult> : ITaskJob<TResult>
     /// <inheritdoc/>
     public void Cancel()
     {
-        Complete(isCancel: true);
+        lock (_stateLock)
+        {
+            if (_isComplete || Task.IsCompleted || _isCanceling)
+                return;
+
+            _isCanceling = true;
+            if (!_isStarted)
+                _isComplete = true;
+        }
+
+        try
+        {
+            _cancellationTokenSource.Cancel();
+        }
+        finally
+        {
+            lock (_stateLock)
+            {
+                _isCanceling = false;
+
+                if (!_isStarted)
+                    _taskCompletionSource.SetCanceled(CancellationToken);
+
+                if (_isComplete)
+                    _cancellationTokenSource.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Run the task returned by the function.
+    /// </summary>
+    /// <param name="function">The function to start the task.</param>
+    public void Run(Func<Task<TResult>> function)
+    {
+        lock (_stateLock)
+        {
+            if (_isStarted || _isComplete)
+                throw new InvalidOperationException("The job has already been run or canceled.");
+
+            _isStarted = true;
+        }
+
+        _ = RunAsync(function);
     }
 
     /// <summary>
@@ -102,7 +156,7 @@ internal class TaskJob<TResult> : ITaskJob<TResult>
         try
         {
             var result = await function();
-            _taskCompletionSource.TrySetResult(result);
+            _taskCompletionSource.SetResult(result);
         }
         catch (OperationCanceledException ex)
         {
@@ -114,42 +168,12 @@ internal class TaskJob<TResult> : ITaskJob<TResult>
         }
         finally
         {
-            Complete(isCancel: false);
-        }
-    }
-
-    /// <summary>
-    /// Run the task returned by the function.
-    /// </summary>
-    /// <param name="function">The function to start the task.</param>
-    public void Run(Func<Task<TResult>> function)
-    {
-        if (Task.Status != TaskStatus.WaitingForActivation)
-            throw new InvalidOperationException("The job has already been run.");
-
-        _ = RunAsync(function);
-    }
-
-    /// <summary>
-    /// Update the state when the job has finished.
-    /// </summary>
-    /// <param name="isCancel">Indicates if a cancel was requested.</param>
-    private void Complete(bool isCancel)
-    {
-        lock (_stateLock)
-        {
-            if (_isComplete)
-                return;
-
-            if (isCancel && Task.Status == TaskStatus.WaitingForActivation)
-                _taskCompletionSource.SetCanceled();
-
-            if (isCancel && !Task.IsCompleted)
-                _cancellationTokenSource.Cancel();
-
-            _cancellationTokenSource.Dispose();
-
-            _isComplete = true;
+            lock (_stateLock)
+            {
+                _isComplete = true;
+                if (!_isCanceling)
+                    _cancellationTokenSource.Dispose();
+            }
         }
     }
 

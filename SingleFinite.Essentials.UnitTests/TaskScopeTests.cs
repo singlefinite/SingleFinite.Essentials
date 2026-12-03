@@ -331,6 +331,40 @@ public class TaskScopeTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task TaskScope_Job_Cancel_Signals_Token_And_Waits_For_Delegate()
+    {
+        using var scope = new TaskScope();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var job = scope.Run(async () =>
+        {
+            var token = TaskContext.CancellationToken;
+            await release.Task;
+            token.ThrowIfCancellationRequested();
+            return 0;
+        });
+
+        try
+        {
+            job.Cancel();
+
+            Assert.IsTrue(job.CancellationToken.IsCancellationRequested);
+            Assert.IsFalse(job.Task.IsCompleted);
+
+            scope.Cancel();
+            Assert.IsFalse(scope.Task.IsCompleted);
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => job.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.AreEqual(job.CancellationToken, exception.CancellationToken);
+        await scope.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [TestMethod]
     public async Task TaskScope_Job_Cancel_Called_Multiple_Times()
     {
         var scope = new TaskScope(
