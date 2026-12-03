@@ -24,9 +24,9 @@ using System.Collections.Concurrent;
 namespace SingleFinite.Essentials;
 
 /// <summary>
-/// Implementation of <see cref="ITaskDispatcher"/> that queues functions on to a
-/// dedicated thread.  Normally a platform specific dispatcher should be used to
-/// dispatch to the UI thread for that platform.  However, this dispatcher is 
+/// Implementation of <see cref="ITaskDispatcher"/> that queues functions on to
+/// a dedicated thread.  Normally a platform specific dispatcher should be used
+/// to dispatch to the UI thread for that platform.  However, this dispatcher is 
 /// useful for unit testing when there is no UI thread provided by the unit 
 /// testing framework.
 /// </summary>
@@ -151,13 +151,14 @@ public sealed class DedicatedThreadDispatcher :
     public void Dispose() => _disposeState.Dispose();
 
     /// <summary>
-    /// Mark the queue as complete when disposed and wait for the dedicated 
-    /// thread to stop.
+    /// Mark the queue as complete and wait for the dedicated thread to stop
+    /// when disposal is called from another thread.
     /// </summary>
     private void OnDispose()
     {
         _queue.CompleteAdding();
-        _thread.Join();
+        if (Thread.CurrentThread != _thread)
+            _thread.Join();
     }
 
     #endregion

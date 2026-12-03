@@ -159,6 +159,29 @@ public class DedicatedThreadDispatcherTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Dispose_From_Dispatched_Callback_Allows_Callback_To_Complete()
+    {
+        using var scope = new TaskScope();
+        using var dispatcher = new DedicatedThreadDispatcher();
+
+        var task = dispatcher.RunAsync(
+            function: () =>
+            {
+                // Allow the test process to exit if the self-join regresses.
+                //
+                Thread.CurrentThread.IsBackground = true;
+                dispatcher.Dispose();
+                return Task.FromResult(42);
+            },
+            scope: scope,
+            cancellationToken: testContext.CancellationToken
+        );
+
+        Assert.AreEqual(42, await task.WaitAsync(
+            TimeSpan.FromSeconds(5), testContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task Run_Method_Supports_Nested_Invokation()
     {
         var count = 0;
