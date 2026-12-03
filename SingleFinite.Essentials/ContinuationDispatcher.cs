@@ -22,8 +22,8 @@
 namespace SingleFinite.Essentials;
 
 /// <summary>
-/// Implementation of <see cref="ITaskDispatcher"/> that invokes functions using the
-/// current synchronization context from when this class is created.
+/// Implementation of <see cref="ITaskDispatcher"/> that invokes functions using
+/// the current synchronization context from when this class is created.
 /// </summary>
 public sealed class ContinuationDispatcher : TaskDispatcher
 {
@@ -58,35 +58,21 @@ public sealed class ContinuationDispatcher : TaskDispatcher
         Func<Task<TResult>> function,
         ITaskScope scope,
         CancellationToken cancellationToken
-    )
-    {
-        var taskCompletionSource = new TaskCompletionSource<TResult>();
-
+    ) =>
         Task.Factory.StartNew(
             function: async () =>
             {
-                try
-                {
-                    SetTaskContext(
-                        scope: scope,
-                        dispatcher: this,
-                        cancellationToken: cancellationToken
-                    );
-                    var result = await function();
-                    taskCompletionSource.SetResult(result);
-                }
-                catch (Exception ex)
-                {
-                    taskCompletionSource.SetException(ex);
-                }
+                SetTaskContext(
+                    scope: scope,
+                    dispatcher: this,
+                    cancellationToken: cancellationToken
+                );
+                return await function();
             },
             cancellationToken: cancellationToken,
             creationOptions: TaskCreationOptions.None,
             scheduler: _taskScheduler
-        );
-
-        return taskCompletionSource.Task;
-    }
+        ).Unwrap();
 
     #endregion
 }
