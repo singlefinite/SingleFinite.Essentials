@@ -67,7 +67,7 @@ internal class AsyncEventObserverDebounce(
     protected override Task<bool> OnEventAsync()
     {
         _debouncer.Debounce(
-            action: async () => await BranchNext.TryInvoke(),
+            function: () => BranchNext.TryInvoke(),
             delay: delay,
             scope: scope ?? _defaultScope,
             dispatcher: dispatcher
@@ -152,7 +152,7 @@ internal class AsyncEventObserverDebounce<TArgs>(
     protected override Task<bool> OnEventAsync(TArgs args)
     {
         _debouncer.Debounce(
-            action: async () =>
+            function: async () =>
             {
                 await BranchNextWithArgs.TryInvoke(args);
                 await BranchNext.TryInvoke();

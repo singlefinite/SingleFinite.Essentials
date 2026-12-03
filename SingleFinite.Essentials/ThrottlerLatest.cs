@@ -121,7 +121,7 @@ public sealed class ThrottlerLatest : IDisposable
         if (result.IsThrottled)
         {
             _debouncer.Debounce(
-                action: async () => await ThrottleAsync(func, limit, scope, dispatcher),
+                function: () => ThrottleAsync(func, limit, scope, dispatcher),
                 delay: limit - result.Elapsed,
                 scope: scope,
                 dispatcher: dispatcher

@@ -480,6 +480,38 @@ public class AsyncEventObserverTests(TestContext testContext)
     }
 
     [TestMethod]
+    public async Task Debounce_Scope_Waits_For_Async_Observer()
+    {
+        using var scope = new TaskScope();
+        var source = new AsyncEventObservableSource<ExampleArgs>();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var observer = source.Observable.Observe()
+            .Debounce(delay: TimeSpan.Zero, scope: scope)
+            .OnEach(async _ =>
+            {
+                started.SetResult();
+                await release.Task;
+            });
+
+        await source.EmitAsync(new("One", 0));
+
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken);
+            scope.Cancel();
+            await Assert.ThrowsExactlyAsync<TimeoutException>(
+                () => scope.Task.WaitAsync(TimeSpan.FromMilliseconds(100), testContext.CancellationToken));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await scope.Task.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken);
+    }
+
+    [TestMethod]
     public async Task Throttle_Runs_AsExpected()
     {
         var observedNames = new List<string>();

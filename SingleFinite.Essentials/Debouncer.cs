@@ -93,6 +93,38 @@ public sealed class Debouncer : IDisposable
         TimeSpan delay,
         ITaskScope? scope = default,
         ITaskDispatcher? dispatcher = default
+    ) => Debounce(
+        function: () =>
+        {
+            action();
+            return Task.CompletedTask;
+        },
+        delay: delay,
+        scope: scope,
+        dispatcher: dispatcher
+    );
+
+    /// <summary>
+    /// Debounce the given action.
+    /// </summary>
+    /// <param name="function">
+    /// The function to invoke if a debounce method has not been called before
+    /// the given delay has elapsed.
+    /// </param>
+    /// <param name="delay">
+    /// The amount of time to wait before invoking the given action.
+    /// </param>
+    /// <param name="scope">
+    /// The scope that will run the action after the delay has elapsed.
+    /// </param>
+    /// <param name="dispatcher">
+    /// The dispatcher that will run the action after the delay has elapsed.
+    /// </param>
+    public void Debounce(
+        Func<Task> function,
+        TimeSpan delay,
+        ITaskScope? scope,
+        ITaskDispatcher? dispatcher
     )
     {
         _disposeState.ThrowIfDisposed();
@@ -112,7 +144,7 @@ public sealed class Debouncer : IDisposable
                 state: () =>
                 {
                     resolvedScope.Run(
-                        action: action,
+                        function: function,
                         dispatcher: resolvedDispatcher
                     );
                 },
