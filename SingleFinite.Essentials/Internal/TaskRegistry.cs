@@ -79,7 +79,10 @@ internal class TaskRegistry
                 return false;
 
             _uncompletedTasks++;
-            task.ContinueWith(_ => OnTaskCompleted());
+            task.ContinueWith(
+                continuationAction: _ => OnTaskCompleted(),
+                scheduler: TaskScheduler.Default
+            );
             return true;
         }
     }

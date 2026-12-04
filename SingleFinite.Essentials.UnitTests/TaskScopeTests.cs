@@ -25,6 +25,31 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TaskScopeTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Scope_Completes_While_Calling_Scheduler_Is_Occupied()
+    {
+        var schedulers = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default);
+        var cancellationToken = testContext.CancellationToken;
+
+        try
+        {
+            await Task.Factory.StartNew(() =>
+            {
+                using var scope = new TaskScope(dispatcher: new CurrentContextDispatcher());
+                var job = scope.Run(() => Task.FromResult(42));
+                Assert.IsTrue(job.Task.IsCompletedSuccessfully);
+
+                scope.Cancel();
+
+                Assert.IsTrue(scope.Task.Wait(TimeSpan.FromSeconds(5), cancellationToken));
+            }, cancellationToken, TaskCreationOptions.None, schedulers.ExclusiveScheduler);
+        }
+        finally
+        {
+            schedulers.Complete();
+        }
+    }
+
+    [TestMethod]
     public void Child_Is_Canceled_When_Parent_Is_Cancelled()
     {
         var parentScope = new TaskScope(
