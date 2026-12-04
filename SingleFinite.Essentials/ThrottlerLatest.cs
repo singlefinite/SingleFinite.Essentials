@@ -41,7 +41,23 @@ public sealed class ThrottlerLatest : IDisposable
     /// </summary>
     private readonly Debouncer _debouncer = new();
 
+    /// <summary>
+    /// The dispose state for this object.
+    /// </summary>
+    private readonly DisposeState _disposeState;
+
     #endregion
+
+    /// <summary>
+    /// Creates a throttler that keeps the latest throttled callback.
+    /// </summary>
+    public ThrottlerLatest()
+    {
+        _disposeState = new(
+            owner: this,
+            onDispose: _debouncer.Dispose
+        );
+    }
 
     #region Methods
 
@@ -71,6 +87,7 @@ public sealed class ThrottlerLatest : IDisposable
         ITaskDispatcher? dispatcher = default
     )
     {
+        _disposeState.ThrowIfDisposed();
         _debouncer.Cancel();
 
         var result = _throttler.Throttle(action, limit);
@@ -115,6 +132,7 @@ public sealed class ThrottlerLatest : IDisposable
         ITaskDispatcher? dispatcher = default
     )
     {
+        _disposeState.ThrowIfDisposed();
         _debouncer.Cancel();
 
         var result = await _throttler.ThrottleAsync(func, limit);
@@ -136,7 +154,7 @@ public sealed class ThrottlerLatest : IDisposable
     /// <summary>
     /// Cancel any pending action and dispose of this object.
     /// </summary>
-    public void Dispose() => _debouncer.Dispose();
+    public void Dispose() => _disposeState.Dispose();
 
     #endregion
 }

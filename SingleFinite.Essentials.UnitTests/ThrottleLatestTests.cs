@@ -25,6 +25,25 @@ namespace SingleFinite.Essentials.UnitTests;
 public class ThrottleLatestTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Disposed_Throttler_Rejects_Immediate_Callbacks()
+    {
+        using var throttler = new ThrottlerLatest();
+        throttler.Dispose();
+        var invoked = false;
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() =>
+            throttler.Throttle(() => invoked = true, TimeSpan.Zero));
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() =>
+            throttler.ThrottleAsync(() =>
+            {
+                invoked = true;
+                return Task.CompletedTask;
+            }, TimeSpan.Zero));
+
+        Assert.IsFalse(invoked);
+    }
+
+    [TestMethod]
     public async Task Throttle_Invokes_Last_Action()
     {
         var observedItems = new List<string>();
