@@ -25,6 +25,48 @@ namespace SingleFinite.Essentials.UnitTests;
 public class DedicatedThreadDispatcherTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task RunAsync_Canceled_While_Queued_Skips_Delegate()
+    {
+        using var scope = new TaskScope();
+        using var releaseWorker = new ManualResetEventSlim();
+        using var cancellation = new CancellationTokenSource();
+        using var dispatcher = new DedicatedThreadDispatcher();
+        var timeout = TimeSpan.FromSeconds(5);
+        var invoked = false;
+
+        var blockingDispatch = dispatcher.RunAsync(
+            function: () => Task.FromResult(releaseWorker.Wait(timeout)),
+            scope: scope,
+            cancellationToken: testContext.CancellationToken
+        );
+        Task<int> queuedDispatch;
+        try
+        {
+            queuedDispatch = dispatcher.RunAsync(
+                function: () =>
+                {
+                    invoked = true;
+                    return Task.FromResult(42);
+                },
+                scope: scope,
+                cancellationToken: cancellation.Token
+            );
+            cancellation.Cancel();
+        }
+        finally
+        {
+            releaseWorker.Set();
+        }
+
+        Assert.IsTrue(await blockingDispatch.WaitAsync(timeout, testContext.CancellationToken));
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(
+            () => queuedDispatch.WaitAsync(timeout, testContext.CancellationToken));
+        Assert.AreEqual(cancellation.Token, exception.CancellationToken);
+        Assert.IsTrue(queuedDispatch.IsCanceled);
+        Assert.IsFalse(invoked);
+    }
+
+    [TestMethod]
     public void Run_Method_Is_Thread_Safe_And_Does_Not_Deadlock()
     {
         var counter = 0;

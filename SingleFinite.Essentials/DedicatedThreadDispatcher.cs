@@ -120,6 +120,7 @@ public sealed class DedicatedThreadDispatcher :
             {
                 try
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     SetTaskContext(
                         scope: scope,
                         dispatcher: this,
@@ -128,9 +129,9 @@ public sealed class DedicatedThreadDispatcher :
                     var result = await function().ConfigureAwait(false);
                     taskCompletionSource.SetResult(result);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException exception)
                 {
-                    taskCompletionSource.SetCanceled();
+                    taskCompletionSource.SetCanceled(exception.CancellationToken);
                 }
                 catch (Exception ex)
                 {
