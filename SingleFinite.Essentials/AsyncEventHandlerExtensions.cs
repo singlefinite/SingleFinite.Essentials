@@ -39,12 +39,8 @@ public static class AsyncEventHandlerExtensions
         if (handler is null)
             return Task.CompletedTask;
 
-        var invocationList = handler.GetInvocationList();
-
-        if (invocationList.Length == 1)
-            return handler.Invoke();
-
-        var invocations = invocationList
+        var invocations = handler
+            .GetInvocationList()
             .OfType<AsyncEventHandler>()
             .Select(async invocation => await invocation.Invoke());
 
@@ -71,12 +67,8 @@ public static class AsyncEventHandlerExtensions
         if (handler is null)
             return Task.CompletedTask;
 
-        var invocationList = handler.GetInvocationList();
-
-        if (invocationList.Length == 1)
-            return handler.Invoke(args);
-
-        var invocations = invocationList
+        var invocations = handler
+            .GetInvocationList()
             .OfType<AsyncEventHandler<TArgs>>()
             .Select(async invocation => await invocation.Invoke(args));
 

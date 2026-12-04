@@ -195,8 +195,10 @@ public sealed class AsyncEventObservable<TArgs> : IAsyncEventObservable<TArgs>
     /// <returns>A task that completes when the event handlers finish.</returns>
     private async Task EmitAsync(TArgs args)
     {
-        await Event.TryInvoke(args);
-        await EventWithoutArgs.TryInvoke();
+        await Task.WhenAll([
+            Event.TryInvoke(args),
+            EventWithoutArgs.TryInvoke()
+        ]);
     }
 
     #endregion

@@ -25,6 +25,94 @@ namespace SingleFinite.Essentials.UnitTests;
 public class AsyncEventObservableTests(TestContext testContext)
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task Combine_And_Select_Run_Parameterless_Handler_When_Typed_Handler_Throws(bool combine)
+    {
+        var source = new AsyncEventObservableSource();
+        var typedSource = new AsyncEventObservableSource<int>();
+        using var observer = combine
+            ? AsyncEventObservable.Combine<int>(typedSource.Observable)
+            : source.Observable.Observe().Select(() => 42);
+        var failure = new InvalidOperationException("Typed handler failed.");
+        var parameterlessCalls = 0;
+        observer.NextWithArgs += _ => throw failure;
+        observer.Next += () =>
+        {
+            parameterlessCalls++;
+            return Task.CompletedTask;
+        };
+
+        var emission = combine ? typedSource.EmitAsync(42) : source.EmitAsync();
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            emission.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+
+        Assert.AreSame(failure, exception);
+        Assert.AreEqual(1, parameterlessCalls);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task EmitAsync_Runs_Parameterless_Handler_When_Typed_Handler_Throws(bool throwSynchronously)
+    {
+        var source = new AsyncEventObservableSource<int>();
+        IAsyncEventObservable parameterless = source.Observable;
+        var expected = new InvalidOperationException("Typed handler failed.");
+        var parameterlessCalls = 0;
+
+        source.Observable.Event += _ => throwSynchronously
+            ? throw expected
+            : Task.FromException(expected);
+        parameterless.Event += () =>
+        {
+            parameterlessCalls++;
+            return Task.CompletedTask;
+        };
+
+        var actual = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            source.EmitAsync(42).WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+
+        Assert.AreSame(expected, actual);
+        Assert.AreEqual(1, parameterlessCalls);
+    }
+
+    [TestMethod]
+    public async Task EmitAsync_Starts_Parameterless_Subscriber_While_Typed_Subscriber_Is_Pending()
+    {
+        var source = new AsyncEventObservableSource<int>();
+        IAsyncEventObservable parameterless = source.Observable;
+        var releaseTyped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var parameterlessStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var timeout = TimeSpan.FromSeconds(5);
+        var observedValue = 0;
+
+        source.Observable.Event += value =>
+        {
+            observedValue = value;
+            return releaseTyped.Task;
+        };
+        parameterless.Event += () =>
+        {
+            parameterlessStarted.SetResult();
+            return Task.CompletedTask;
+        };
+
+        var emission = source.EmitAsync(42);
+        try
+        {
+            await parameterlessStarted.Task.WaitAsync(timeout, testContext.CancellationToken);
+            Assert.AreEqual(42, observedValue);
+            Assert.IsFalse(emission.IsCompleted);
+        }
+        finally
+        {
+            releaseTyped.SetResult();
+            await emission.WaitAsync(timeout, testContext.CancellationToken);
+        }
+    }
+
+    [TestMethod]
     public async Task EmitAsync_Waits_For_All_Observers_And_Propagates_Earlier_Failure()
     {
         var source = new AsyncEventObservableSource();

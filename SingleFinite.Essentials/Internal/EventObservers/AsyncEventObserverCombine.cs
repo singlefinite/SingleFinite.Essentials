@@ -147,8 +147,10 @@ internal class AsyncEventObserverCombine<TArgs> : IAsyncEventObserver<TArgs>
         _combinedObservers = [.. observers.Select(observer =>
             observer.OnEach(async args =>
             {
-                await NextWithArgs.TryInvoke(args);
-                await Next.TryInvoke();
+                await Task.WhenAll([
+                    NextWithArgs.TryInvoke(args),
+                    Next.TryInvoke()
+                ]);
             })
         )];
 

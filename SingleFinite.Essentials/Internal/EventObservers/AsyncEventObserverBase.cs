@@ -194,8 +194,10 @@ internal abstract class AsyncEventObserverBase<TArgs> : IAsyncEventObserver<TArg
     /// <returns>A task that completes when the event handlers finish.</returns>
     protected async Task RaiseNextEventAsync(TArgs args)
     {
-        await NextWithArgs.TryInvoke(args);
-        await Next.TryInvoke();
+        await Task.WhenAll([
+            NextWithArgs.TryInvoke(args),
+            Next.TryInvoke()
+        ]);
     }
 
     /// <summary>

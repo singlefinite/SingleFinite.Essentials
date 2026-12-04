@@ -194,8 +194,10 @@ internal class AsyncEventObserverEventSource<TEventDelegate, TArgs> : IAsyncEven
     /// <returns>A task that completes when the event handlers finish.</returns>
     private async Task RaiseNextAsync(TArgs args)
     {
-        await NextWithArgs.TryInvoke(args);
-        await Next.TryInvoke();
+        await Task.WhenAll([
+            NextWithArgs.TryInvoke(args),
+            Next.TryInvoke()
+        ]);
     }
 
     #endregion

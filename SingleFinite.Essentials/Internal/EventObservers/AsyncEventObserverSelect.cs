@@ -49,8 +49,10 @@ internal class AsyncEventObserverSelect<TArgsOut>(
     protected async override Task<bool> OnEventAsync()
     {
         var value = await selector();
-        await BranchNextWithArgs.TryInvoke(value);
-        await BranchNext.TryInvoke();
+        await Task.WhenAll([
+            BranchNextWithArgs.TryInvoke(value),
+            BranchNext.TryInvoke()
+        ]);
         return false;
     }
 
@@ -112,8 +114,10 @@ internal class AsyncEventObserverSelect<TArgsIn, TArgsOut>(
     protected async override Task<bool> OnEventAsync(TArgsIn args)
     {
         var value = await selector(args);
-        await BranchNextWithArgs.TryInvoke(value);
-        await BranchNext.TryInvoke();
+        await Task.WhenAll([
+            BranchNextWithArgs.TryInvoke(value),
+            BranchNext.TryInvoke()
+        ]);
         return false;
     }
 

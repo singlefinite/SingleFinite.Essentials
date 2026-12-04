@@ -56,8 +56,10 @@ internal class AsyncEventObserverOfType<TArgsIn, TArgsOut>(
     {
         if (args is TArgsOut outArgs)
         {
-            await BranchNextWithArgs.TryInvoke(outArgs);
-            await BranchNext.TryInvoke();
+            await Task.WhenAll([
+                BranchNextWithArgs.TryInvoke(outArgs),
+                BranchNext.TryInvoke()
+            ]);
         }
 
         return false;

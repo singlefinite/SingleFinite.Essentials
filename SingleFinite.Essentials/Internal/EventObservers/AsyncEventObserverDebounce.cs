@@ -154,8 +154,10 @@ internal class AsyncEventObserverDebounce<TArgs>(
         _debouncer.Debounce(
             function: async () =>
             {
-                await BranchNextWithArgs.TryInvoke(args);
-                await BranchNext.TryInvoke();
+                await Task.WhenAll([
+                    BranchNextWithArgs.TryInvoke(args),
+                    BranchNext.TryInvoke()
+                ]);
             },
             delay: delay,
             scope: scope ?? _defaultScope,
