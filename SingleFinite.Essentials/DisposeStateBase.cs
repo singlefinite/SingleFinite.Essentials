@@ -106,9 +106,28 @@ public abstract class DisposeStateBase : IDisposable
     /// </summary>
     private void OnDispose()
     {
-        _onDispose?.Invoke();
-        _disposedSource.Emit();
-        _cancellationTokenSource.Cancel();
+        Exception? disposalFailure = null;
+        try
+        {
+            _onDispose?.Invoke();
+            _disposedSource.Emit();
+        }
+        catch (Exception exception)
+        {
+            disposalFailure = exception;
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                _cancellationTokenSource.Cancel();
+            }
+            catch (Exception cancellationFailure) when (disposalFailure is not null)
+            {
+                throw new AggregateException(disposalFailure, cancellationFailure);
+            }
+        }
     }
 
     /// <summary>

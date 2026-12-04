@@ -25,6 +25,43 @@ namespace SingleFinite.Essentials.UnitTests;
 public class DisposeStateTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Dispose_Signals_Token_When_Cleanup_Or_Observer_Throws(bool failInCleanup)
+    {
+        var failure = new InvalidOperationException("Disposal failed.");
+        using var disposeState = new DisposeState(new ExampleDisposable(), onDispose: () =>
+        {
+            if (failInCleanup)
+                throw failure;
+        });
+        using var observer = disposeState.Disposed.Observe().OnEach(() => throw failure);
+        var token = disposeState.CancellationToken;
+
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(disposeState.Dispose);
+
+        Assert.AreSame(failure, exception);
+        Assert.IsTrue(disposeState.IsDisposed);
+        Assert.IsTrue(token.IsCancellationRequested);
+    }
+
+    [TestMethod]
+    public void Dispose_Preserves_Cleanup_And_Cancellation_Errors()
+    {
+        var cleanupFailure = new InvalidOperationException("Cleanup failed.");
+        var cancellationFailure = new InvalidOperationException("Cancellation callback failed.");
+        using var disposeState = new DisposeState(new ExampleDisposable(), onDispose: () => throw cleanupFailure);
+        var token = disposeState.CancellationToken;
+        using var registration = token.Register(() => throw cancellationFailure);
+
+        var exception = Assert.ThrowsExactly<AggregateException>(disposeState.Dispose);
+
+        CollectionAssert.AreEqual(
+            new[] { cleanupFailure, cancellationFailure }, exception.Flatten().InnerExceptions.ToArray());
+        Assert.IsTrue(token.IsCancellationRequested);
+    }
+
+    [TestMethod]
     public void ThrowIfDisposed_Throws_If_Disposed()
     {
         var disposeState = new DisposeState(new ExampleDisposable());
