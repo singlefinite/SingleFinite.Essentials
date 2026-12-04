@@ -25,6 +25,39 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TransactionTests
 {
     [TestMethod]
+    public void Start_Rolls_Back_When_Opened_Observer_Throws()
+    {
+        var transaction = new Transaction();
+        var failure = new InvalidOperationException("Opening notification failed.");
+        using (transaction.Opened.Observe().OnEach(() => throw failure))
+        {
+            var exception = Assert.ThrowsExactly<InvalidOperationException>(() => transaction.Start());
+            Assert.AreSame(failure, exception);
+            Assert.IsFalse(transaction.IsOpen);
+        }
+
+        using (transaction.Start())
+            Assert.IsTrue(transaction.IsOpen);
+
+        Assert.IsFalse(transaction.IsOpen);
+    }
+
+    [TestMethod]
+    public void Start_Preserves_Both_Errors_When_Rollback_Notification_Throws()
+    {
+        var transaction = new Transaction();
+        var openingFailure = new InvalidOperationException("Opening notification failed.");
+        var closingFailure = new InvalidOperationException("Closing notification failed.");
+        using var onOpened = transaction.Opened.Observe().OnEach(() => throw openingFailure);
+        using var onClosed = transaction.Closed.Observe().OnEach(() => throw closingFailure);
+
+        var exception = Assert.ThrowsExactly<AggregateException>(() => transaction.Start());
+
+        CollectionAssert.AreEqual(new[] { openingFailure, closingFailure }, exception.InnerExceptions.ToArray());
+        Assert.IsFalse(transaction.IsOpen);
+    }
+
+    [TestMethod]
     public void Transaction_Stays_Open_Until_All_Disposables_Disposed()
     {
         var transaction = new Transaction();

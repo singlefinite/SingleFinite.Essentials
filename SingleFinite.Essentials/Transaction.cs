@@ -78,7 +78,24 @@ public class Transaction
     public IDisposable Start()
     {
         _pendingCount++;
-        IsOpen = true;
+        try
+        {
+            IsOpen = true;
+        }
+        catch (Exception openingException)
+        {
+            try
+            {
+                Finish();
+            }
+            catch (Exception rollbackException)
+            {
+                throw new AggregateException(openingException, rollbackException);
+            }
+
+            throw;
+        }
+
         return new ActionOnDispose(Finish);
     }
 
