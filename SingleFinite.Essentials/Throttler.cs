@@ -32,7 +32,7 @@ public sealed class Throttler
     /// Holds the date and time of the last action that was invoked through the
     /// throttle method.
     /// </summary>
-    private DateTimeOffset _lastAction = DateTimeOffset.UtcNow.AddSeconds(-1);
+    private DateTimeOffset? _lastAction;
 
     #endregion
 
@@ -55,13 +55,13 @@ public sealed class Throttler
         var now = DateTimeOffset.UtcNow;
         var elapsed = now - _lastAction;
 
-        if (elapsed < limit)
-            return new(IsThrottled: true, Elapsed: elapsed);
+        if (elapsed is { } sinceLastAction && sinceLastAction < limit)
+            return new(IsThrottled: true, Elapsed: sinceLastAction);
 
         _lastAction = now;
         action();
 
-        return new(IsThrottled: false, Elapsed: elapsed);
+        return new(IsThrottled: false, Elapsed: elapsed ?? TimeSpan.Zero);
     }
 
     /// <summary>
@@ -81,13 +81,13 @@ public sealed class Throttler
         var now = DateTimeOffset.UtcNow;
         var elapsed = now - _lastAction;
 
-        if (elapsed < limit)
-            return new(IsThrottled: true, Elapsed: elapsed);
+        if (elapsed is { } sinceLastAction && sinceLastAction < limit)
+            return new(IsThrottled: true, Elapsed: sinceLastAction);
 
         _lastAction = now;
         await func();
 
-        return new(IsThrottled: false, Elapsed: elapsed);
+        return new(IsThrottled: false, Elapsed: elapsed ?? TimeSpan.Zero);
     }
 
     #endregion

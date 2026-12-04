@@ -28,8 +28,7 @@ namespace SingleFinite.Essentials;
 /// If the call was throttled this will be true.
 /// </param>
 /// <param name="Elapsed">
-/// The amount of time that has elapsed since the last call to the throttle
-/// method.
+/// The time since the previous callback was invoked, or zero on the first call.
 /// </param>
 public record ThrottleResult(
     bool IsThrottled,

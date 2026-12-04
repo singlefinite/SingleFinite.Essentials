@@ -25,6 +25,32 @@ namespace SingleFinite.Essentials.UnitTests;
 public class ThrottlerTests(TestContext testContext)
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task First_Call_Runs_With_A_Long_Limit(bool useAsync)
+    {
+        var throttler = new Throttler();
+        var limit = TimeSpan.FromMinutes(1);
+        var calls = 0;
+
+        var first = await InvokeAsync();
+        var second = await InvokeAsync();
+
+        Assert.IsFalse(first.IsThrottled);
+        Assert.AreEqual(TimeSpan.Zero, first.Elapsed);
+        Assert.IsTrue(second.IsThrottled);
+        Assert.AreEqual(1, calls);
+
+        Task<ThrottleResult> InvokeAsync() => useAsync
+            ? throttler.ThrottleAsync(() =>
+            {
+                calls++;
+                return Task.CompletedTask;
+            }, limit)
+            : Task.FromResult(throttler.Throttle(() => calls++, limit));
+    }
+
+    [TestMethod]
     public async Task Throttle_Limits_Calls_Made()
     {
         var observedItems = new List<string>();
