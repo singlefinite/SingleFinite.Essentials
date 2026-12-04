@@ -25,6 +25,51 @@ namespace SingleFinite.Essentials.UnitTests;
 public class AsyncEventObservableTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task EmitAsync_Waits_For_All_Observers_And_Propagates_Earlier_Failure()
+    {
+        var source = new AsyncEventObservableSource();
+        var firstCallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new InvalidOperationException("First observer failed.");
+        var secondInvoked = false;
+        using var first = source.Observable.Observe().OnEach(() => firstCallback.Task);
+        using var second = source.Observable.Observe().OnEach(() =>
+        {
+            secondInvoked = true;
+            return Task.CompletedTask;
+        });
+
+        var emission = source.EmitAsync();
+        var completedBeforeFirstObserver = emission.IsCompleted;
+        firstCallback.SetException(failure);
+
+        Assert.IsTrue(secondInvoked);
+        Assert.IsFalse(completedBeforeFirstObserver);
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => emission.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+        Assert.AreSame(failure, exception);
+    }
+
+    [TestMethod]
+    public async Task EmitAsync_With_Args_Invokes_Later_Subscribers_After_Synchronous_Failure()
+    {
+        var source = new AsyncEventObservableSource<int>();
+        var failure = new InvalidOperationException("First subscriber failed.");
+        var observed = 0;
+        source.Observable.Event += _ => throw failure;
+        source.Observable.Event += value =>
+        {
+            observed = value;
+            return Task.CompletedTask;
+        };
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(
+            () => source.EmitAsync(42).WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+
+        Assert.AreSame(failure, exception);
+        Assert.AreEqual(42, observed);
+    }
+
+    [TestMethod]
     public async Task Observe_Method_Invokes_Callback_When_Event_Raised_Async()
     {
         var observedNumber = 0;

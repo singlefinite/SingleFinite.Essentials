@@ -92,12 +92,12 @@ internal class AsyncEventObserverDebounce(
     /// <summary>
     /// This event is raised when an event has been debounced.
     /// </summary>
-    public override event Func<Task>? Next
+    public override event AsyncEventHandler? Next
     {
         add => BranchNext += value;
         remove => BranchNext -= value;
     }
-    private event Func<Task>? BranchNext;
+    private event AsyncEventHandler? BranchNext;
 
     #endregion
 }
@@ -181,22 +181,22 @@ internal class AsyncEventObserverDebounce<TArgs>(
     /// <summary>
     /// This event is raised when an event has been debounced.
     /// </summary>
-    public override event Func<Task>? Next
+    public override event AsyncEventHandler? Next
     {
         add => BranchNext += value;
         remove => BranchNext -= value;
     }
-    private event Func<Task>? BranchNext;
+    private event AsyncEventHandler? BranchNext;
 
     /// <summary>
     /// This event is raised when an event has been debounced.
     /// </summary>
-    public override event Func<TArgs, Task>? NextWithArgs
+    public override event AsyncEventHandler<TArgs>? NextWithArgs
     {
         add => BranchNextWithArgs += value;
         remove => BranchNextWithArgs -= value;
     }
-    private event Func<TArgs, Task>? BranchNextWithArgs;
+    private event AsyncEventHandler<TArgs>? BranchNextWithArgs;
 
     #endregion
 }

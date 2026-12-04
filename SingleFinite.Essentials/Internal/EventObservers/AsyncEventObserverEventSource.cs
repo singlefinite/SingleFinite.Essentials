@@ -105,7 +105,7 @@ internal class AsyncEventObserverEventSource<TEventDelegate> : IAsyncEventObserv
     #region Events
 
     /// <inheritdoc/>
-    public event Func<Task>? Next;
+    public event AsyncEventHandler? Next;
 
     /// <inheritdoc/>
     public event Action? Disposed;
@@ -203,10 +203,10 @@ internal class AsyncEventObserverEventSource<TEventDelegate, TArgs> : IAsyncEven
     #region Events
 
     /// <inheritdoc/>
-    public event Func<Task>? Next;
+    public event AsyncEventHandler? Next;
 
     /// <inheritdoc/>
-    public event Func<TArgs, Task>? NextWithArgs;
+    public event AsyncEventHandler<TArgs>? NextWithArgs;
 
     /// <inheritdoc/>
     public event Action? Disposed;

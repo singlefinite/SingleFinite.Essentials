@@ -65,7 +65,7 @@ public sealed class AsyncEventObservableSource
     /// <summary>
     /// Event that is raised when the EmitAsync method is invoked.
     /// </summary>
-    internal event Func<Task>? Event;
+    internal event AsyncEventHandler? Event;
 
     #endregion
 }
@@ -118,7 +118,7 @@ public sealed class AsyncEventObservableSource<TArgs>
     /// <summary>
     /// Event that is raised when the EmitAsync method is invoked.
     /// </summary>
-    internal event Func<TArgs, Task>? Event;
+    internal event AsyncEventHandler<TArgs>? Event;
 
     #endregion
 }

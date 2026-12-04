@@ -48,7 +48,7 @@ public sealed class AsyncEventObservable : IAsyncEventObservable
 
     /// <inhertidoc/>
     public IAsyncEventObserver Observe() =>
-        new AsyncEventObserverEventSource<Func<Task>>(
+        new AsyncEventObserverEventSource<AsyncEventHandler>(
             register: handler => Event += handler,
             unregister: handler => Event -= handler,
             handler: eventHandler => () => eventHandler()
@@ -141,7 +141,7 @@ public sealed class AsyncEventObservable : IAsyncEventObservable
     #region Events
 
     /// <inhertidoc/>
-    public event Func<Task>? Event;
+    public event AsyncEventHandler? Event;
 
     #endregion
 }
@@ -174,7 +174,7 @@ public sealed class AsyncEventObservable<TArgs> : IAsyncEventObservable<TArgs>
 
     /// <inhertidoc/>
     public IAsyncEventObserver<TArgs> Observe() =>
-        new AsyncEventObserverEventSource<Func<TArgs, Task>, TArgs>(
+        new AsyncEventObserverEventSource<AsyncEventHandler<TArgs>, TArgs>(
             register: handler => Event += handler,
             unregister: handler => Event -= handler,
             handler: eventHandler => args => eventHandler(args)
@@ -182,7 +182,7 @@ public sealed class AsyncEventObservable<TArgs> : IAsyncEventObservable<TArgs>
 
     /// <inhertidoc/>
     IAsyncEventObserver IAsyncEventObservable.Observe() =>
-        new AsyncEventObserverEventSource<Func<Task>>(
+        new AsyncEventObserverEventSource<AsyncEventHandler>(
             register: handler => EventWithoutArgs += handler,
             unregister: handler => EventWithoutArgs -= handler,
             handler: eventHandler => () => eventHandler()
@@ -204,15 +204,15 @@ public sealed class AsyncEventObservable<TArgs> : IAsyncEventObservable<TArgs>
     #region Events
 
     /// <inhertidoc/>
-    public event Func<TArgs, Task>? Event;
+    public event AsyncEventHandler<TArgs>? Event;
 
     /// <summary>
     /// Backing field for event without args.
     /// </summary>
-    private event Func<Task>? EventWithoutArgs;
+    private event AsyncEventHandler? EventWithoutArgs;
 
     /// <inheritdoc/>
-    event Func<Task>? IAsyncEventObservable.Event
+    event AsyncEventHandler? IAsyncEventObservable.Event
     {
         add => EventWithoutArgs += value;
         remove => EventWithoutArgs -= value;

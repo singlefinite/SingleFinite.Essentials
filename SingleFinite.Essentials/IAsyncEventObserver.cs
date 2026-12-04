@@ -36,7 +36,7 @@ public interface IAsyncEventObserver : IDisposable
     /// An event that is raised when the next observer(s) in the chain should
     /// handle the observed event.
     /// </summary>
-    event Func<Task> Next;
+    event AsyncEventHandler Next;
 
     /// <summary>
     /// An event that is raised when the observer is disposed.  The next
@@ -75,5 +75,5 @@ public interface IAsyncEventObserver<out TArgs> : IAsyncEventObserver
     /// An event that is raised when the next observer(s) in the chain should
     /// handle the observed event.
     /// </summary>
-    event Func<TArgs, Task> NextWithArgs;
+    event AsyncEventHandler<TArgs> NextWithArgs;
 }

@@ -59,20 +59,20 @@ internal class AsyncEventObserverSelect<TArgsOut>(
     #region Events
 
     /// <inheritdoc/>
-    event Func<TArgsOut, Task>? IAsyncEventObserver<TArgsOut>.NextWithArgs
+    event AsyncEventHandler<TArgsOut>? IAsyncEventObserver<TArgsOut>.NextWithArgs
     {
         add => BranchNextWithArgs += value;
         remove => BranchNextWithArgs -= value;
     }
-    private event Func<TArgsOut, Task>? BranchNextWithArgs;
+    private event AsyncEventHandler<TArgsOut>? BranchNextWithArgs;
 
     /// <inheritdoc/>
-    public override event Func<Task>? Next
+    public override event AsyncEventHandler? Next
     {
         add => BranchNext += value;
         remove => BranchNext -= value;
     }
-    private event Func<Task>? BranchNext;
+    private event AsyncEventHandler? BranchNext;
 
     #endregion
 }
@@ -122,20 +122,20 @@ internal class AsyncEventObserverSelect<TArgsIn, TArgsOut>(
     #region Events
 
     /// <inheritdoc/>
-    event Func<TArgsOut, Task>? IAsyncEventObserver<TArgsOut>.NextWithArgs
+    event AsyncEventHandler<TArgsOut>? IAsyncEventObserver<TArgsOut>.NextWithArgs
     {
         add => BranchNextWithArgs += value;
         remove => BranchNextWithArgs -= value;
     }
-    private event Func<TArgsOut, Task>? BranchNextWithArgs;
+    private event AsyncEventHandler<TArgsOut>? BranchNextWithArgs;
 
     /// <inheritdoc/>
-    public override event Func<Task>? Next
+    public override event AsyncEventHandler? Next
     {
         add => BranchNext += value;
         remove => BranchNext -= value;
     }
-    private event Func<Task>? BranchNext;
+    private event AsyncEventHandler? BranchNext;
 
     #endregion
 }

@@ -112,7 +112,7 @@ internal abstract class AsyncEventObserverBase : IAsyncEventObserver
     #region Events
 
     /// <inheritdoc/>
-    public virtual event Func<Task>? Next;
+    public virtual event AsyncEventHandler? Next;
 
     /// <inheritdoc/>
     public event Action? Disposed;
@@ -217,10 +217,10 @@ internal abstract class AsyncEventObserverBase<TArgs> : IAsyncEventObserver<TArg
     #region Events
 
     /// <inheritdoc/>
-    public virtual event Func<Task>? Next;
+    public virtual event AsyncEventHandler? Next;
 
     /// <inheritdoc/>
-    public virtual event Func<TArgs, Task>? NextWithArgs;
+    public virtual event AsyncEventHandler<TArgs>? NextWithArgs;
 
     /// <inheritdoc/>
     public event Action? Disposed;

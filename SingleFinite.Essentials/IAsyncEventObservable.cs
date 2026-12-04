@@ -40,7 +40,7 @@ public interface IAsyncEventObservable
     /// <summary>
     /// The underlying event.
     /// </summary>
-    event Func<Task>? Event;
+    event AsyncEventHandler? Event;
 }
 
 /// <summary>
@@ -65,5 +65,5 @@ public interface IAsyncEventObservable<out TArgs> : IAsyncEventObservable
     /// <summary>
     /// The underlying event.
     /// </summary>
-    new event Func<TArgs, Task>? Event;
+    new event AsyncEventHandler<TArgs>? Event;
 }
