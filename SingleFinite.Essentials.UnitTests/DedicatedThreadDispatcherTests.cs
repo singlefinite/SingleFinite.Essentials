@@ -25,6 +25,32 @@ namespace SingleFinite.Essentials.UnitTests;
 public class DedicatedThreadDispatcherTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Queued_Dispatch_Flows_Execution_Context_Per_Call()
+    {
+        using var dispatcher = new DedicatedThreadDispatcher();
+        using var scope = new TaskScope();
+        var ambient = new AsyncLocal<string?>();
+        var cancellationToken = testContext.CancellationToken;
+        var timeout = TimeSpan.FromSeconds(5);
+
+        ambient.Value = "first";
+        var first = dispatcher.RunAsync(ReadAmbientAsync, scope, cancellationToken);
+        ambient.Value = "second";
+        var second = dispatcher.RunAsync(ReadAmbientAsync, scope, cancellationToken);
+
+        Assert.AreEqual(("first", "first"), await first.WaitAsync(timeout, cancellationToken));
+        Assert.AreEqual(("second", "second"), await second.WaitAsync(timeout, cancellationToken));
+        Assert.AreEqual("second", ambient.Value);
+
+        async Task<(string?, string?)> ReadAmbientAsync()
+        {
+            var beforeAwait = ambient.Value;
+            await Task.Yield();
+            return (beforeAwait, ambient.Value);
+        }
+    }
+
+    [TestMethod]
     public async Task Nested_Dispatch_Uses_Its_Own_Context_And_Preserves_Outer_Context()
     {
         using var dispatcher = new DedicatedThreadDispatcher();

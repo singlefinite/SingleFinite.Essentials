@@ -114,6 +114,7 @@ public sealed class DedicatedThreadDispatcher :
         var taskCompletionSource = new TaskCompletionSource<TResult>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
+        var executionContext = ExecutionContext.Capture();
 
         _queue.Add(
             item: async () =>
@@ -121,7 +122,7 @@ public sealed class DedicatedThreadDispatcher :
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var result = await InvokeInContextAsync().ConfigureAwait(false);
+                    var result = await InvokeQueuedAsync().ConfigureAwait(false);
                     taskCompletionSource.SetResult(result);
                 }
                 catch (OperationCanceledException exception)
@@ -137,6 +138,16 @@ public sealed class DedicatedThreadDispatcher :
         );
 
         return taskCompletionSource.Task;
+
+        Task<TResult> InvokeQueuedAsync()
+        {
+            if (executionContext is null)
+                return InvokeInContextAsync();
+
+            Task<TResult>? invocation = null;
+            ExecutionContext.Run(executionContext, _ => invocation = InvokeInContextAsync(), null);
+            return invocation!;
+        }
 
         async Task<TResult> InvokeInContextAsync()
         {
