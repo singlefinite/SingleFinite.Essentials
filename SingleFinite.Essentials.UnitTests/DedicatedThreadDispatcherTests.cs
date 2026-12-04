@@ -25,6 +25,24 @@ namespace SingleFinite.Essentials.UnitTests;
 public class DedicatedThreadDispatcherTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task RunAsync_Resumes_Callback_On_The_Dedicated_Thread()
+    {
+        using var dispatcher = new DedicatedThreadDispatcher();
+        using var scope = new TaskScope();
+        var cancellationToken = testContext.CancellationToken;
+
+        var dispatch = dispatcher.RunAsync(async () =>
+        {
+            var worker = Thread.CurrentThread;
+            await Task.Yield();
+            return (worker, resumed: Thread.CurrentThread);
+        }, scope, cancellationToken);
+
+        var (worker, resumed) = await dispatch.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        Assert.AreSame(worker, resumed);
+    }
+
+    [TestMethod]
     public async Task Queued_Dispatch_Flows_Execution_Context_Per_Call()
     {
         using var dispatcher = new DedicatedThreadDispatcher();
@@ -272,13 +290,16 @@ public class DedicatedThreadDispatcherTests(TestContext testContext)
         using var dispatcher = new DedicatedThreadDispatcher();
 
         var task = dispatcher.RunAsync(
-            function: () =>
+            function: async () =>
             {
                 // Allow the test process to exit if the self-join regresses.
                 //
                 Thread.CurrentThread.IsBackground = true;
+                var worker = Thread.CurrentThread;
                 dispatcher.Dispose();
-                return Task.FromResult(42);
+                await Task.Yield();
+                Assert.AreSame(worker, Thread.CurrentThread);
+                return 42;
             },
             scope: scope,
             cancellationToken: testContext.CancellationToken

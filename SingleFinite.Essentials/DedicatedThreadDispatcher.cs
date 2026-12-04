@@ -37,9 +37,19 @@ public sealed class DedicatedThreadDispatcher :
     #region Fields
 
     /// <summary>
-    /// Holds the dispose state for this object.
+    /// Used to control access to state.
     /// </summary>
-    private readonly DisposeState _disposeState;
+    private readonly Lock _stateLock = new();
+
+    /// <summary>
+    /// Set to true when this object is disposed.
+    /// </summary>
+    private bool _isDisposed;
+
+    /// <summary>
+    /// The number of currently active dispatches.
+    /// </summary>
+    private int _activeDispatches;
 
     /// <summary>
     /// The single thread that dispatched functions will be run on.
@@ -60,11 +70,6 @@ public sealed class DedicatedThreadDispatcher :
     /// </summary>
     public DedicatedThreadDispatcher()
     {
-        _disposeState = new(
-            owner: this,
-            onDispose: OnDispose
-        );
-
         _thread = new(ThreadStart)
         {
             Name = GetType().FullName
@@ -82,18 +87,9 @@ public sealed class DedicatedThreadDispatcher :
     /// </summary>
     private void ThreadStart()
     {
-        try
-        {
-            while (!_queue.IsCompleted)
-            {
-                var action = _queue.Take();
-                action();
-            }
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignore exception thrown when action queue has been completed.
-        }
+        SynchronizationContext.SetSynchronizationContext(new WorkerContext(_queue));
+        foreach (var action in _queue.GetConsumingEnumerable())
+            action();
     }
 
     /// <inheritdoc/>
@@ -103,43 +99,53 @@ public sealed class DedicatedThreadDispatcher :
         CancellationToken cancellationToken
     )
     {
-        _disposeState.ThrowIfDisposed();
-
-        if (Thread.CurrentThread == _thread)
+        var isWorkerThread = Thread.CurrentThread == _thread;
+        lock (_stateLock)
         {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
             cancellationToken.ThrowIfCancellationRequested();
-            return InvokeInContextAsync();
+            _activeDispatches++;
         }
 
         var taskCompletionSource = new TaskCompletionSource<TResult>(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
-        var executionContext = ExecutionContext.Capture();
+        var executionContext = isWorkerThread ? null : ExecutionContext.Capture();
 
-        _queue.Add(
-            item: async () =>
-            {
-                try
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var result = await InvokeQueuedAsync().ConfigureAwait(false);
-                    taskCompletionSource.SetResult(result);
-                }
-                catch (OperationCanceledException exception)
-                {
-                    taskCompletionSource.SetCanceled(exception.CancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    taskCompletionSource.SetException(ex);
-                }
-            },
-            cancellationToken: cancellationToken
-        );
+        if (isWorkerThread)
+            _ = RunDispatchAsync();
+        else
+            _queue.Add(() => _ = RunDispatchAsync());
 
         return taskCompletionSource.Task;
 
-        Task<TResult> InvokeQueuedAsync()
+        async Task RunDispatchAsync()
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var result = await InvokeWithExecutionContextAsync().ConfigureAwait(false);
+                taskCompletionSource.SetResult(result);
+            }
+            catch (OperationCanceledException exception)
+            {
+                taskCompletionSource.SetCanceled(exception.CancellationToken);
+            }
+            catch (Exception exception)
+            {
+                taskCompletionSource.SetException(exception);
+            }
+            finally
+            {
+                lock (_stateLock)
+                {
+                    _activeDispatches--;
+                    CompleteQueueIfIdle();
+                }
+            }
+        }
+
+        Task<TResult> InvokeWithExecutionContextAsync()
         {
             if (executionContext is null)
                 return InvokeInContextAsync();
@@ -162,18 +168,45 @@ public sealed class DedicatedThreadDispatcher :
         }
     }
 
-    /// <inheritdoc/>
-    public void Dispose() => _disposeState.Dispose();
+    /// <summary>
+    /// Stop accepting new dispatches and let accepted callbacks finish. Wait
+    /// for the worker to exit when called from outside a dispatched callback.
+    /// </summary>
+    public void Dispose()
+    {
+        lock (_stateLock)
+        {
+            if (_isDisposed)
+                return;
+
+            _isDisposed = true;
+            CompleteQueueIfIdle();
+        }
+
+        if (Thread.CurrentThread != _thread && !ReferenceEquals(TaskContext.Dispatcher, this))
+            _thread.Join();
+    }
 
     /// <summary>
-    /// Mark the queue as complete and wait for the dedicated thread to stop
-    /// when disposal is called from another thread.
+    /// Call while holding _stateLock. Accepted callbacks may still post
+    /// continuations.
     /// </summary>
-    private void OnDispose()
+    private void CompleteQueueIfIdle()
     {
-        _queue.CompleteAdding();
-        if (Thread.CurrentThread != _thread)
-            _thread.Join();
+        if (_isDisposed && _activeDispatches == 0)
+            _queue.CompleteAdding();
+    }
+
+    /// <summary>
+    /// Custom SynchronizationContext used.
+    /// </summary>
+    /// <param name="queue">The queue for running actions.</param>
+    private sealed class WorkerContext(BlockingCollection<Action> queue) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback callback, object? state) =>
+            queue.Add(() => callback(state));
+
+        public override SynchronizationContext CreateCopy() => this;
     }
 
     #endregion
