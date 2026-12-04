@@ -108,7 +108,7 @@ public sealed class DedicatedThreadDispatcher :
         if (Thread.CurrentThread == _thread)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return function();
+            return InvokeInContextAsync();
         }
 
         var taskCompletionSource = new TaskCompletionSource<TResult>(
@@ -121,12 +121,7 @@ public sealed class DedicatedThreadDispatcher :
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    SetTaskContext(
-                        scope: scope,
-                        dispatcher: this,
-                        cancellationToken: cancellationToken
-                    );
-                    var result = await function().ConfigureAwait(false);
+                    var result = await InvokeInContextAsync().ConfigureAwait(false);
                     taskCompletionSource.SetResult(result);
                 }
                 catch (OperationCanceledException exception)
@@ -142,6 +137,18 @@ public sealed class DedicatedThreadDispatcher :
         );
 
         return taskCompletionSource.Task;
+
+        async Task<TResult> InvokeInContextAsync()
+        {
+            // The async boundary keeps the caller's context intact for nested dispatches.
+            //
+            SetTaskContext(
+                scope: scope,
+                dispatcher: this,
+                cancellationToken: cancellationToken
+            );
+            return await function().ConfigureAwait(false);
+        }
     }
 
     /// <inheritdoc/>

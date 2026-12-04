@@ -25,6 +25,45 @@ namespace SingleFinite.Essentials.UnitTests;
 public class DedicatedThreadDispatcherTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Nested_Dispatch_Uses_Its_Own_Context_And_Preserves_Outer_Context()
+    {
+        using var dispatcher = new DedicatedThreadDispatcher();
+        using var outerScope = new TaskScope();
+        using var innerScope = new TaskScope();
+        using var innerCancellation = new CancellationTokenSource();
+        var outerToken = outerScope.CancellationToken;
+        var innerToken = innerCancellation.Token;
+
+        var dispatch = dispatcher.RunAsync(
+            function: async () =>
+            {
+                var nested = dispatcher.RunAsync(async () =>
+                {
+                    Assert.AreSame(innerScope, TaskContext.Scope);
+                    Assert.AreEqual(innerToken, TaskContext.CancellationToken);
+                    Assert.AreSame(dispatcher, TaskContext.Dispatcher);
+                    await Task.Yield();
+                    Assert.AreSame(innerScope, TaskContext.Scope);
+                    Assert.AreEqual(innerToken, TaskContext.CancellationToken);
+                    return 42;
+                }, innerScope, innerToken);
+
+                Assert.AreSame(outerScope, TaskContext.Scope);
+                Assert.AreEqual(outerToken, TaskContext.CancellationToken);
+                var result = await nested;
+                Assert.AreSame(outerScope, TaskContext.Scope);
+                Assert.AreEqual(outerToken, TaskContext.CancellationToken);
+                return result;
+            },
+            scope: outerScope,
+            cancellationToken: outerToken
+        );
+
+        Assert.AreEqual(42, await dispatch.WaitAsync(
+            TimeSpan.FromSeconds(5), testContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task RunAsync_Canceled_While_Queued_Skips_Delegate()
     {
         using var scope = new TaskScope();
