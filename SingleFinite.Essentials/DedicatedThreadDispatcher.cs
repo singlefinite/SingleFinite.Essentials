@@ -58,18 +58,14 @@ public sealed class DedicatedThreadDispatcher :
     /// <summary>
     /// Constructor.
     /// </summary>
-    /// <param name="thread">
-    /// The thread the dispatcher will run actions and functions on.  If not set
-    /// a new Thread will be created and used.
-    /// </param>
-    public DedicatedThreadDispatcher(Thread? thread = default)
+    public DedicatedThreadDispatcher()
     {
         _disposeState = new(
             owner: this,
             onDispose: OnDispose
         );
 
-        _thread = thread ?? new(ThreadStart)
+        _thread = new(ThreadStart)
         {
             Name = GetType().FullName
         };
