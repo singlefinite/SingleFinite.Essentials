@@ -721,41 +721,6 @@ public class AsyncEventObserverTests(TestContext testContext)
         Assert.AreEqual("Hi", observedNames[0]);
     }
 
-    [TestMethod]
-    public async Task Limit_Limits_The_Number_Of_Executing_EventObservers()
-    {
-        var observedNames = new List<string>();
-
-        var observableSource = new AsyncEventObservableSource<ExampleArgs>();
-        var observable = observableSource.Observable;
-
-        var observer = observable
-            .Observe()
-            .Limit(
-                maxConcurrent: 1,
-                maxBuffer: 0
-            )
-            .OnEach(async args =>
-            {
-                await Task.Delay(
-                    millisecondsDelay: 500,
-                    cancellationToken: testContext.CancellationToken
-                );
-                observedNames.Add(args.Name);
-            });
-
-        Assert.IsEmpty(observedNames);
-
-        var firstEventTask = observableSource.EmitAsync(new("Hello", 0));
-        var secondEventTask = observableSource.EmitAsync(new("World", 0));
-
-        await firstEventTask;
-        await secondEventTask;
-
-        Assert.HasCount(1, observedNames);
-        Assert.AreEqual("Hello", observedNames[0]);
-    }
-
     #region Types
 
     private record ExampleArgs(

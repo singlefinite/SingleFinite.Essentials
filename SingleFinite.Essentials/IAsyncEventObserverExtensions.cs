@@ -399,39 +399,6 @@ public static class IAsyncEventObserverExtensions
             );
 
         /// <summary>
-        /// Limit the number of observers that can be executing at the same
-        /// time.
-        /// </summary>
-        /// <param name="maxConcurrent">
-        /// The max number of observers allowed to be executing at the same
-        /// time.  If a new event occurs and there are already max number of
-        /// observers executing the event will be buffered until enough
-        /// executing observers complete to allow the new event to be passed on.
-        /// Must be zero or greater or an exception will be thrown.
-        /// </param>
-        /// <param name="maxBuffer">
-        /// The max number of events that will be buffered if there are already
-        /// max number of concurrent observers executing.  If a new event occurs
-        /// and there are already max number of events buffered the event will
-        /// be ignored.  If this is set to -1 there is no limit.  Default is -1.
-        /// </param>
-        /// <exception cref="ArgumentOutOfRangeException">
-        /// Thrown if maxConcurrent is less than zero.
-        /// </exception>
-        /// <returns>
-        /// A new observer that has been added to the chain of observers.
-        /// </returns>
-        public IAsyncEventObserver Limit(
-            int maxConcurrent,
-            int maxBuffer = -1
-        ) =>
-            new AsyncEventObserverLimit(
-                parent: observer,
-                maxConcurrent: maxConcurrent,
-                maxBuffer: maxBuffer
-            );
-
-        /// <summary>
         /// Create a signal object that will signal whenever an event is
         /// observed.
         /// </summary>
@@ -817,39 +784,6 @@ public static class IAsyncEventObserverExtensions
             new AsyncEventObserverCatch<TArgs>(
                 parent: observer,
                 callback: (args, ex) => Task.FromResult(callback(args, ex))
-            );
-
-        /// <summary>
-        /// Limit the number of observers that can be executing at the same
-        /// time.
-        /// </summary>
-        /// <param name="maxConcurrent">
-        /// The max number of observers allowed to be executing at the same
-        /// time.  If a new event occurs and there are already max number of
-        /// observers executing the event will be buffered until enough
-        /// executing observers complete to allow the new event to be passed on.
-        /// Must be zero or greater or an exception will be thrown.
-        /// </param>
-        /// <param name="maxBuffer">
-        /// The max number of events that will be buffered if there are already
-        /// max number of concurrent observers executing.  If a new event occurs
-        /// and there are already max number of events buffered the event will
-        /// be ignored.  If this is set to -1 there is no limit.  Default is -1.
-        /// </param>
-        /// <exception cref="ArgumentOutOfRangeException">
-        /// Thrown if maxConcurrent is less than zero.
-        /// </exception>
-        /// <returns>
-        /// A new observer that has been added to the chain of observers.
-        /// </returns>
-        public IAsyncEventObserver<TArgs> Limit(
-            int maxConcurrent,
-            int maxBuffer = -1
-        ) =>
-            new AsyncEventObserverLimit<TArgs>(
-                parent: observer,
-                maxConcurrent: maxConcurrent,
-                maxBuffer: maxBuffer
             );
     }
 }
