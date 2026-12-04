@@ -53,8 +53,8 @@ public class Transaction
 
             field = value;
 
-            _isOpenChangedSource.Emit(field);
-            if (field)
+            _isOpenChangedSource.Emit(value);
+            if (value)
                 _openedSource.Emit();
             else
                 _closedSource.Emit();

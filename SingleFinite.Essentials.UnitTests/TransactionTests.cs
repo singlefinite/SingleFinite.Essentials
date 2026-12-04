@@ -25,6 +25,31 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TransactionTests
 {
     [TestMethod]
+    public void Reopening_From_IsOpenChanged_Still_Raises_Closed()
+    {
+        var transaction = new Transaction();
+        var opened = 0;
+        var closed = 0;
+        IDisposable? reopened = null;
+        using var openedObserver = transaction.Opened.Observe().OnEach(() => opened++);
+        using var closedObserver = transaction.Closed.Observe().OnEach(() => closed++);
+        using var changeObserver = transaction.IsOpenChanged.Observe().OnEach(isOpen =>
+        {
+            if (!isOpen)
+                reopened = transaction.Start();
+        });
+
+        transaction.Start().Dispose();
+        changeObserver.Dispose();
+        using var reopenedHandle = reopened;
+
+        Assert.IsNotNull(reopenedHandle);
+        Assert.IsTrue(transaction.IsOpen);
+        Assert.AreEqual(2, opened);
+        Assert.AreEqual(1, closed);
+    }
+
+    [TestMethod]
     public void Start_Rolls_Back_When_Opened_Observer_Throws()
     {
         var transaction = new Transaction();
