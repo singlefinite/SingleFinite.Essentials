@@ -59,7 +59,7 @@ internal class AsyncEventObserverOfType<TArgsIn, TArgsOut>(
             await Task.WhenAll([
                 BranchNextWithArgs.TryInvoke(outArgs),
                 BranchNext.TryInvoke()
-            ]);
+            ]).WithTaskException();
         }
 
         return false;

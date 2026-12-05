@@ -197,7 +197,7 @@ internal abstract class AsyncEventObserverBase<TArgs> : IAsyncEventObserver<TArg
         await Task.WhenAll([
             NextWithArgs.TryInvoke(args),
             Next.TryInvoke()
-        ]);
+        ]).WithTaskException();
     }
 
     /// <summary>

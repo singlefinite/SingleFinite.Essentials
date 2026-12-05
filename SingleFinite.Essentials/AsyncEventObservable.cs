@@ -198,7 +198,7 @@ public sealed class AsyncEventObservable<TArgs> : IAsyncEventObservable<TArgs>
         await Task.WhenAll([
             Event.TryInvoke(args),
             EventWithoutArgs.TryInvoke()
-        ]);
+        ]).WithTaskException();
     }
 
     #endregion

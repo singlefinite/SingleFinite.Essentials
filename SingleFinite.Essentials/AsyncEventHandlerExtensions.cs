@@ -44,7 +44,7 @@ public static class AsyncEventHandlerExtensions
             .OfType<AsyncEventHandler>()
             .Select(async invocation => await invocation.Invoke());
 
-        return Task.WhenAll(invocations);
+        return Task.WhenAll(invocations).WithTaskException();
     }
 
     /// <summary>
@@ -72,6 +72,6 @@ public static class AsyncEventHandlerExtensions
             .OfType<AsyncEventHandler<TArgs>>()
             .Select(async invocation => await invocation.Invoke(args));
 
-        return Task.WhenAll(invocations);
+        return Task.WhenAll(invocations).WithTaskException();
     }
 }

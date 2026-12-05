@@ -150,7 +150,7 @@ internal class AsyncEventObserverCombine<TArgs> : IAsyncEventObserver<TArgs>
                 await Task.WhenAll([
                     NextWithArgs.TryInvoke(args),
                     Next.TryInvoke()
-                ]);
+                ]).WithTaskException();
             })
         )];
 

@@ -25,6 +25,34 @@ namespace SingleFinite.Essentials.UnitTests;
 public class AsyncEventObservableTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task EmitAsync_Retains_Failures_From_Typed_And_Parameterless_Handlers()
+    {
+        var source = new AsyncEventObservableSource<int>();
+        IAsyncEventObservable parameterless = source.Observable;
+        var typedFailure = new InvalidOperationException("Typed handler failed.");
+        var parameterlessFailure = new ArgumentException("Parameterless handler failed.");
+        source.Observable.Event += _ => throw typedFailure;
+        parameterless.Event += () => throw parameterlessFailure;
+
+        AggregateException? exception = null;
+        try
+        {
+            await source.EmitAsync(42);
+        }
+        catch (AggregateException ex)
+        {
+            exception = ex;
+        }
+
+        Assert.IsNotNull(exception);
+        Assert.AreSequenceEqual(
+            [typedFailure, parameterlessFailure],
+            exception.InnerExceptions.ToArray(),
+            SequenceOrder.InAnyOrder
+        );
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task Combine_And_Select_Run_Parameterless_Handler_When_Typed_Handler_Throws(bool combine)

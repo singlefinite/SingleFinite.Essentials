@@ -197,7 +197,7 @@ internal class AsyncEventObserverEventSource<TEventDelegate, TArgs> : IAsyncEven
         await Task.WhenAll([
             NextWithArgs.TryInvoke(args),
             Next.TryInvoke()
-        ]);
+        ]).WithTaskException();
     }
 
     #endregion

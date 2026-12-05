@@ -52,7 +52,7 @@ internal class AsyncEventObserverSelect<TArgsOut>(
         await Task.WhenAll([
             BranchNextWithArgs.TryInvoke(value),
             BranchNext.TryInvoke()
-        ]);
+        ]).WithTaskException();
         return false;
     }
 
@@ -117,7 +117,7 @@ internal class AsyncEventObserverSelect<TArgsIn, TArgsOut>(
         await Task.WhenAll([
             BranchNextWithArgs.TryInvoke(value),
             BranchNext.TryInvoke()
-        ]);
+        ]).WithTaskException();
         return false;
     }
 

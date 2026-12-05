@@ -157,7 +157,7 @@ internal class AsyncEventObserverDebounce<TArgs>(
                 await Task.WhenAll([
                     BranchNextWithArgs.TryInvoke(args),
                     BranchNext.TryInvoke()
-                ]);
+                ]).WithTaskException();
             },
             delay: delay,
             scope: scope ?? _defaultScope,
