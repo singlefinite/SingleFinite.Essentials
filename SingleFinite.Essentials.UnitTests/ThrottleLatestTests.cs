@@ -25,6 +25,33 @@ namespace SingleFinite.Essentials.UnitTests;
 public class ThrottleLatestTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Throttle_Rejects_Windows_Above_Timer_Maximum()
+    {
+        using var throttler = new ThrottlerLatest();
+        var maxWindow = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+        var oversizedWindow = maxWindow + TimeSpan.FromMilliseconds(1);
+        var calls = 0;
+
+        var syncFailure = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() =>
+            throttler.Throttle(() => calls++, oversizedWindow));
+        var asyncFailure = await Assert.ThrowsExactlyAsync<ArgumentOutOfRangeException>(() =>
+            throttler.ThrottleAsync(CountAsync, oversizedWindow));
+        Assert.AreEqual("limit", syncFailure.ParamName);
+        Assert.AreEqual("limit", asyncFailure.ParamName);
+        Assert.AreEqual(0, calls);
+
+        Assert.IsFalse(throttler.Throttle(() => calls++, maxWindow));
+        Assert.IsTrue(await throttler.ThrottleAsync(CountAsync, maxWindow));
+        Assert.AreEqual(1, calls);
+
+        Task CountAsync()
+        {
+            calls++;
+            return Task.CompletedTask;
+        }
+    }
+
+    [TestMethod]
     public async Task Disposed_Throttler_Rejects_Immediate_Callbacks()
     {
         using var throttler = new ThrottlerLatest();

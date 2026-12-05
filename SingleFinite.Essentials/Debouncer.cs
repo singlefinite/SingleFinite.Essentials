@@ -29,6 +29,12 @@ public sealed class Debouncer : IDisposable
     #region Fields
 
     /// <summary>
+    /// The max delay allowed for a debounce.
+    /// </summary>
+    public static readonly TimeSpan MaxDelay =
+        TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
+    /// <summary>
     /// Holds the dispose state for this object.
     /// </summary>
     private readonly DisposeState _disposeState;
@@ -126,6 +132,9 @@ public sealed class Debouncer : IDisposable
     /// <param name="dispatcher">
     /// The dispatcher that will run the action after the delay has elapsed.
     /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The delay exceeds the timer's maximum delay of 4,294,967,294 milliseconds.
+    /// </exception>
     public void Debounce(
         Func<Task> function,
         TimeSpan delay,
@@ -133,6 +142,8 @@ public sealed class Debouncer : IDisposable
         ITaskDispatcher? dispatcher
     )
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(delay, MaxDelay);
+
         var resolvedScope = scope ?? TaskContext.Scope ?? _defaultScope;
         var resolvedDispatcher = dispatcher;
         if (scope is null && dispatcher is null)

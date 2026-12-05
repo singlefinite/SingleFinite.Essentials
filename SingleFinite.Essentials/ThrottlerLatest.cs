@@ -32,6 +32,12 @@ public sealed class ThrottlerLatest : IDisposable
     #region Fields
 
     /// <summary>
+    /// The max window supported for throttle.
+    /// </summary>
+    private static readonly TimeSpan s_maxThrottleWindow =
+        TimeSpan.FromMilliseconds(uint.MaxValue - 1);
+
+    /// <summary>
     /// Used for throttling.
     /// </summary>
     private readonly Throttler _throttler = new();
@@ -80,6 +86,9 @@ public sealed class ThrottlerLatest : IDisposable
     /// true if the action was not invoked.
     /// false if the action was invoked.
     /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The limit exceeds the timer's maximum delay of 4,294,967,294 milliseconds.
+    /// </exception>
     public bool Throttle(
         Action action,
         TimeSpan limit,
@@ -88,6 +97,7 @@ public sealed class ThrottlerLatest : IDisposable
     )
     {
         _disposeState.ThrowIfDisposed();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, Debouncer.MaxDelay);
         _debouncer.Cancel();
 
         var result = _throttler.Throttle(action, limit);
@@ -125,6 +135,9 @@ public sealed class ThrottlerLatest : IDisposable
     /// true if the func was not invoked.
     /// false if the func was invoked.
     /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The limit exceeds the timer's maximum delay of 4,294,967,294 milliseconds.
+    /// </exception>
     public async Task<bool> ThrottleAsync(
         Func<Task> func,
         TimeSpan limit,
@@ -133,6 +146,7 @@ public sealed class ThrottlerLatest : IDisposable
     )
     {
         _disposeState.ThrowIfDisposed();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, Debouncer.MaxDelay);
         _debouncer.Cancel();
 
         var result = await _throttler.ThrottleAsync(func, limit);
