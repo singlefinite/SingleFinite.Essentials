@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -239,8 +239,8 @@ public class AsyncEventObserverTests(TestContext testContext)
 
         var observer = observable
             .Observe()
-            .OnEach(args => observedNames.Add(args.Name))
-            .Until(disposeObservableSource.Observable);
+            .Until(disposeObservableSource.Observable)
+            .OnEach(args => observedNames.Add(args.Name));
 
         Assert.IsEmpty(observedNames);
 
@@ -269,8 +269,8 @@ public class AsyncEventObserverTests(TestContext testContext)
 
         var observer = observable
             .Observe()
-            .OnEach(args => observedNames.Add(args.Name))
-            .Until(disposeObservableSource.Observable);
+            .Until(disposeObservableSource.Observable)
+            .OnEach(args => observedNames.Add(args.Name));
 
         Assert.IsEmpty(observedNames);
 
@@ -303,8 +303,8 @@ public class AsyncEventObserverTests(TestContext testContext)
 
         var observer = observableSource.Observable
             .Observe()
-            .OnEach(args => observedNames.Add(args.Name))
-            .Until(disposeObservableSource.Observable);
+            .Until(disposeObservableSource.Observable)
+            .OnEach(args => observedNames.Add(args.Name));
 
         Assert.IsEmpty(observedNames);
 

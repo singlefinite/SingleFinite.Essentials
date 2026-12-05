@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -391,7 +391,7 @@ public static class IEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IEventObserver Until(IEventObservable disposeObservable) =>
+        public IEventObserver<TArgs> Until(IEventObservable disposeObservable) =>
             new EventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()
@@ -406,7 +406,7 @@ public static class IEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IEventObserver Until<TDisposeArgs>(IEventObservable<TDisposeArgs> disposeObservable) =>
+        public IEventObserver<TArgs> Until<TDisposeArgs>(IEventObservable<TDisposeArgs> disposeObservable) =>
             new EventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()

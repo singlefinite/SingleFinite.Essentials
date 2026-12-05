@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -596,7 +596,7 @@ public static class IAsyncEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IAsyncEventObserver Until(IAsyncEventObservable disposeObservable) =>
+        public IAsyncEventObserver<TArgs> Until(IAsyncEventObservable disposeObservable) =>
             new AsyncEventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()
@@ -611,7 +611,7 @@ public static class IAsyncEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IAsyncEventObserver Until<TDisposeArgs>(IAsyncEventObservable<TDisposeArgs> disposeObservable) =>
+        public IAsyncEventObserver<TArgs> Until<TDisposeArgs>(IAsyncEventObservable<TDisposeArgs> disposeObservable) =>
             new AsyncEventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()
@@ -626,7 +626,7 @@ public static class IAsyncEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IAsyncEventObserver Until(IEventObservable disposeObservable) =>
+        public IAsyncEventObserver<TArgs> Until(IEventObservable disposeObservable) =>
             new AsyncEventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()
@@ -641,7 +641,7 @@ public static class IAsyncEventObserverExtensions
         /// <returns>
         /// A new observer that has been added to the chain of observers.
         /// </returns>
-        public IAsyncEventObserver Until<TDisposeArgs>(IEventObservable<TDisposeArgs> disposeObservable) =>
+        public IAsyncEventObserver<TArgs> Until<TDisposeArgs>(IEventObservable<TDisposeArgs> disposeObservable) =>
             new AsyncEventObserverUntil<TArgs>(
                 parent: observer,
                 disposeObserver: disposeObservable.Observe()
