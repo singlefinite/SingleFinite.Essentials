@@ -25,28 +25,26 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TransactionTests
 {
     [TestMethod]
-    public void Reopening_From_IsOpenChanged_Still_Raises_Closed()
+    public void State_Changes_Are_Rejected_During_All_Transaction_Events()
     {
         var transaction = new Transaction();
-        var opened = 0;
-        var closed = 0;
-        IDisposable? reopened = null;
-        using var openedObserver = transaction.Opened.Observe().OnEach(() => opened++);
-        using var closedObserver = transaction.Closed.Observe().OnEach(() => closed++);
-        using var changeObserver = transaction.IsOpenChanged.Observe().OnEach(isOpen =>
+        var notifications = 0;
+        using var openedObserver = transaction.Opened.Observe().OnEach(() => VerifyGuard(true));
+        using var closedObserver = transaction.Closed.Observe().OnEach(() => VerifyGuard(false));
+        using var changeObserver = transaction.IsOpenChanged.Observe().OnEach(VerifyGuard);
+
+        using (transaction.Start())
+            Assert.IsTrue(transaction.IsOpen);
+
+        Assert.IsFalse(transaction.IsOpen);
+        Assert.AreEqual(4, notifications);
+
+        void VerifyGuard(bool expectedState)
         {
-            if (!isOpen)
-                reopened = transaction.Start();
-        });
-
-        transaction.Start().Dispose();
-        changeObserver.Dispose();
-        using var reopenedHandle = reopened;
-
-        Assert.IsNotNull(reopenedHandle);
-        Assert.IsTrue(transaction.IsOpen);
-        Assert.AreEqual(2, opened);
-        Assert.AreEqual(1, closed);
+            Assert.ThrowsExactly<InvalidOperationException>(transaction.Start);
+            Assert.AreEqual(expectedState, transaction.IsOpen);
+            notifications++;
+        }
     }
 
     [TestMethod]

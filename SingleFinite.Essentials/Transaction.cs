@@ -35,6 +35,12 @@ public class Transaction
     /// </summary>
     private int _pendingCount = 0;
 
+    /// <summary>
+    /// Set to true when the transaction is notifying event handlers about a
+    /// change.
+    /// </summary>
+    private bool _isNotifying;
+
     #endregion
 
     #region Properties
@@ -53,11 +59,19 @@ public class Transaction
 
             field = value;
 
-            _isOpenChangedSource.Emit(value);
-            if (value)
-                _openedSource.Emit();
-            else
-                _closedSource.Emit();
+            _isNotifying = true;
+            try
+            {
+                _isOpenChangedSource.Emit(value);
+                if (value)
+                    _openedSource.Emit();
+                else
+                    _closedSource.Emit();
+            }
+            finally
+            {
+                _isNotifying = false;
+            }
         }
     }
 
@@ -75,8 +89,14 @@ public class Transaction
     /// A disposable that keeps this transaction open until it and any other 
     /// disposable objects returned by this method are disposed.
     /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The transaction is raising a state change event.
+    /// </exception>
     public IDisposable Start()
     {
+        if (_isNotifying)
+            throw new InvalidOperationException("Start cannot be called in response to a Transaction event.");
+
         _pendingCount++;
         try
         {
