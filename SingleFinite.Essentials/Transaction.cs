@@ -62,11 +62,7 @@ public class Transaction
             _isNotifying = true;
             try
             {
-                _isOpenChangedSource.Emit(value);
-                if (value)
-                    _openedSource.Emit();
-                else
-                    _closedSource.Emit();
+                NotifyTransition(value);
             }
             finally
             {
@@ -78,6 +74,30 @@ public class Transaction
     #endregion
 
     #region Methods
+
+    private void NotifyTransition(bool isOpen)
+    {
+        var transition = isOpen ? _openedSource : _closedSource;
+        try
+        {
+            _isOpenChangedSource.Emit(isOpen);
+        }
+        catch (Exception changeFailure)
+        {
+            try
+            {
+                transition.Emit();
+            }
+            catch (Exception transitionFailure)
+            {
+                throw new AggregateException(changeFailure, transitionFailure);
+            }
+
+            throw;
+        }
+
+        transition.Emit();
+    }
 
     /// <summary>
     /// Every time this method is invoked a new disposable object is created and

@@ -25,6 +25,46 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TransactionTests
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Closing_Raises_Closed_Even_When_IsOpenChanged_Throws(bool closedThrows)
+    {
+        var transaction = new Transaction();
+        var changeFailure = new InvalidOperationException("IsOpenChanged handler failed.");
+        var closedFailure = new ArgumentException("Closed handler failed.");
+        var closedCalls = 0;
+        using var changed = transaction.IsOpenChanged.Observe().OnEach(isOpen =>
+        {
+            if (!isOpen)
+                throw changeFailure;
+        });
+        using var closed = transaction.Closed.Observe().OnEach(() =>
+        {
+            closedCalls++;
+            if (closedThrows)
+                throw closedFailure;
+        });
+        using var transactionHandle = transaction.Start();
+
+        if (closedThrows)
+        {
+            var exception = Assert.ThrowsExactly<AggregateException>(transactionHandle.Dispose);
+            Assert.AreSequenceEqual(
+                [changeFailure, closedFailure],
+                exception.InnerExceptions.ToArray()
+            );
+        }
+        else
+        {
+            Assert.AreSame(changeFailure,
+                Assert.ThrowsExactly<InvalidOperationException>(transactionHandle.Dispose));
+        }
+
+        Assert.IsFalse(transaction.IsOpen);
+        Assert.AreEqual(1, closedCalls);
+    }
+
+    [TestMethod]
     public void State_Changes_Are_Rejected_During_All_Transaction_Events()
     {
         var transaction = new Transaction();
