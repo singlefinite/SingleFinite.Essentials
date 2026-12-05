@@ -30,67 +30,55 @@ namespace SingleFinite.Essentials;
 /// useful for unit testing when there is no UI thread provided by the unit 
 /// testing framework.
 /// </summary>
-public sealed class DedicatedThreadDispatcher :
-    TaskDispatcher,
-    IDisposable
+public sealed class DedicatedThreadDispatcher : TaskDispatcher, IDisposable
 {
     #region Fields
 
     /// <summary>
-    /// Used to control access to state.
+    /// Controls access to the state of this object.
     /// </summary>
     private readonly Lock _stateLock = new();
 
     /// <summary>
-    /// Set to true when this object is disposed.
+    /// The queue that holds actions to be executed.
+    /// </summary>
+    private readonly BlockingCollection<Action> _queue = [];
+
+    /// <summary>
+    /// The thread that executes the actions.
+    /// </summary>
+    private readonly Thread _worker;
+
+    /// <summary>
+    /// Set to true when this object has been disposed.
     /// </summary>
     private bool _isDisposed;
 
     /// <summary>
-    /// The number of currently active dispatches.
+    /// The number of currently active dispatches in progress.
     /// </summary>
     private int _activeDispatches;
-
-    /// <summary>
-    /// The single thread that dispatched functions will be run on.
-    /// </summary>
-    private readonly Thread _thread;
-
-    /// <summary>
-    /// The blocking queue used to dispatch functions through.
-    /// </summary>
-    private readonly BlockingCollection<Action> _queue = [];
 
     #endregion
 
     #region Constructors
 
     /// <summary>
-    /// Constructor.
+    /// Starts a dedicated worker with a synchronization context.
     /// </summary>
     public DedicatedThreadDispatcher()
     {
-        _thread = new(ThreadStart)
+        _worker = new Thread(RunWorker)
         {
-            Name = GetType().FullName
+            IsBackground = true,
+            Name = nameof(DedicatedThreadDispatcher)
         };
-        _thread.Start();
+        _worker.UnsafeStart();
     }
 
     #endregion
 
     #region Methods
-
-    /// <summary>
-    /// This method is run on the dedicated thread and will execute functions
-    /// and actions from the queue until the queue has been completed.
-    /// </summary>
-    private void ThreadStart()
-    {
-        SynchronizationContext.SetSynchronizationContext(new WorkerContext(_queue));
-        foreach (var action in _queue.GetConsumingEnumerable())
-            action();
-    }
 
     /// <inheritdoc/>
     public override Task<TResult> RunAsync<TResult>(
@@ -99,41 +87,47 @@ public sealed class DedicatedThreadDispatcher :
         CancellationToken cancellationToken
     )
     {
-        var isWorkerThread = Thread.CurrentThread == _thread;
+        var completion = new TaskCompletionSource<TResult>(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var executionContext = ExecutionContext.Capture();
+
         lock (_stateLock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+                return Task.FromCanceled<TResult>(cancellationToken);
+
             _activeDispatches++;
+            _queue.Add(
+                item: () =>
+                {
+                    if (executionContext is null)
+                        _ = InvokeAsync();
+                    else
+                        ExecutionContext.Run(executionContext, state => _ = InvokeAsync(), null);
+                },
+                cancellationToken: cancellationToken
+            );
         }
 
-        var taskCompletionSource = new TaskCompletionSource<TResult>(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
-        var executionContext = isWorkerThread ? null : ExecutionContext.Capture();
+        return completion.Task;
 
-        if (isWorkerThread)
-            _ = RunDispatchAsync();
-        else
-            _queue.Add(() => _ = RunDispatchAsync());
-
-        return taskCompletionSource.Task;
-
-        async Task RunDispatchAsync()
+        async Task InvokeAsync()
         {
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await InvokeWithExecutionContextAsync().ConfigureAwait(false);
-                taskCompletionSource.SetResult(result);
+                SetTaskContext(scope, this, cancellationToken);
+                completion.SetResult(await function().ConfigureAwait(false));
             }
             catch (OperationCanceledException exception)
             {
-                taskCompletionSource.SetCanceled(exception.CancellationToken);
+                completion.SetCanceled(exception.CancellationToken);
             }
             catch (Exception exception)
             {
-                taskCompletionSource.SetException(exception);
+                completion.SetException(exception);
             }
             finally
             {
@@ -144,33 +138,11 @@ public sealed class DedicatedThreadDispatcher :
                 }
             }
         }
-
-        Task<TResult> InvokeWithExecutionContextAsync()
-        {
-            if (executionContext is null)
-                return InvokeInContextAsync();
-
-            Task<TResult>? invocation = null;
-            ExecutionContext.Run(executionContext, _ => invocation = InvokeInContextAsync(), null);
-            return invocation!;
-        }
-
-        async Task<TResult> InvokeInContextAsync()
-        {
-            // The async boundary keeps the caller's context intact for nested dispatches.
-            //
-            SetTaskContext(
-                scope: scope,
-                dispatcher: this,
-                cancellationToken: cancellationToken
-            );
-            return await function().ConfigureAwait(false);
-        }
     }
 
     /// <summary>
-    /// Stop accepting new dispatches and let accepted callbacks finish. Wait
-    /// for the worker to exit when called from outside a dispatched callback.
+    /// Stops accepting dispatches and lets accepted callbacks finish on the
+    /// worker. This method returns without waiting for the worker to exit.
     /// </summary>
     public void Dispose()
     {
@@ -182,14 +154,39 @@ public sealed class DedicatedThreadDispatcher :
             _isDisposed = true;
             CompleteQueueIfIdle();
         }
-
-        if (Thread.CurrentThread != _thread && !ReferenceEquals(TaskContext.Dispatcher, this))
-            _thread.Join();
     }
 
     /// <summary>
-    /// Call while holding _stateLock. Accepted callbacks may still post
-    /// continuations.
+    /// Executes actions as they come off the queue.
+    /// </summary>
+    private void RunWorker()
+    {
+        SynchronizationContext.SetSynchronizationContext(new WorkerContext(this));
+        foreach (var action in _queue.GetConsumingEnumerable())
+            action();
+    }
+
+    /// <summary>
+    /// Try to post an action to execute.
+    /// </summary>
+    /// <param name="action">The action to execute.</param>
+    /// <returns>
+    /// true if the action was posted or false if the dispatcher has been disposed.
+    /// </returns>
+    private bool TryPost(Action action)
+    {
+        lock (_stateLock)
+        {
+            if (_queue.IsAddingCompleted)
+                return false;
+
+            _queue.Add(action);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Called under _stateLock so admission and shutdown cannot race.
     /// </summary>
     private void CompleteQueueIfIdle()
     {
@@ -197,18 +194,55 @@ public sealed class DedicatedThreadDispatcher :
             _queue.CompleteAdding();
     }
 
-    /// <summary>
-    /// Custom SynchronizationContext used.
-    /// </summary>
-    /// <param name="queue">The queue for running actions.</param>
-    private sealed class WorkerContext(BlockingCollection<Action> queue) : SynchronizationContext
-    {
-        public override void Post(SendOrPostCallback callback, object? state) =>
-            queue.Add(() => callback(state));
+    #endregion
 
+    #region Types
+
+    /// <summary>
+    /// Custom SynchronizationContext.
+    /// </summary>
+    /// <param name="dispatcher"></param>
+    private sealed class WorkerContext(DedicatedThreadDispatcher dispatcher) : SynchronizationContext
+    {
         public override SynchronizationContext CreateCopy() => this;
+
+        public override void Post(SendOrPostCallback callback, object? state)
+        {
+            // Detached continuations can outlive the dispatcher.
+            //
+            if (!dispatcher.TryPost(() => callback(state)))
+                base.Post(callback, state);
+        }
+
+        public override void Send(SendOrPostCallback callback, object? state)
+        {
+            if (Thread.CurrentThread == dispatcher._worker)
+            {
+                callback(state);
+                return;
+            }
+
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            ObjectDisposedException.ThrowIf(
+                condition: !dispatcher.TryPost(() =>
+                {
+                    try
+                    {
+                        callback(state);
+                        completion.SetResult();
+                    }
+                    catch (Exception exception)
+                    {
+                        completion.SetException(exception);
+                    }
+                }),
+                instance: dispatcher
+            );
+
+            completion.Task.GetAwaiter().GetResult();
+        }
     }
 
     #endregion
 }
-
