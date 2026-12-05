@@ -74,26 +74,22 @@ public class ThrottleLatestTests(TestContext testContext)
     public async Task Throttle_Invokes_Last_Action()
     {
         var observedItems = new List<string>();
-        var dispatcher = new DedicatedThreadDispatcher();
         var throttleLatest = new ThrottlerLatest();
         var limit = TimeSpan.FromMilliseconds(250);
 
         throttleLatest.Throttle(
             action: () => observedItems.Add("one"),
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         throttleLatest.Throttle(
             action: () => observedItems.Add("two"),
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         throttleLatest.Throttle(
             action: () => observedItems.Add("three"),
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         Assert.HasCount(1, observedItems);
@@ -113,7 +109,6 @@ public class ThrottleLatestTests(TestContext testContext)
     public async Task ThrottleAsync_Invokes_Last_Action()
     {
         var observedItems = new List<string>();
-        var dispatcher = new DedicatedThreadDispatcher();
         var throttleLatest = new ThrottlerLatest();
         var limit = TimeSpan.FromMilliseconds(250);
 
@@ -123,8 +118,7 @@ public class ThrottleLatestTests(TestContext testContext)
                 await Task.Delay(10, testContext.CancellationToken);
                 observedItems.Add("one");
             },
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         await throttleLatest.ThrottleAsync(
@@ -133,8 +127,7 @@ public class ThrottleLatestTests(TestContext testContext)
                 await Task.Delay(10, testContext.CancellationToken);
                 observedItems.Add("two");
             },
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         await throttleLatest.ThrottleAsync(
@@ -143,8 +136,7 @@ public class ThrottleLatestTests(TestContext testContext)
                 await Task.Delay(10, testContext.CancellationToken);
                 observedItems.Add("three");
             },
-            limit: limit,
-            dispatcher: dispatcher
+            limit: limit
         );
 
         Assert.HasCount(1, observedItems);

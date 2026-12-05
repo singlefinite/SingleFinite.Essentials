@@ -31,8 +31,7 @@ public class DebouncerTests(TestContext testContext)
         var debouncer = new Debouncer();
 
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
 
         debouncer.Debounce(
@@ -103,8 +102,7 @@ public class DebouncerTests(TestContext testContext)
         var debouncer = new Debouncer();
 
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
 
         debouncer.Debounce(
@@ -174,8 +172,7 @@ public class DebouncerTests(TestContext testContext)
         var debouncer = new Debouncer();
 
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
 
         debouncer.Debounce(

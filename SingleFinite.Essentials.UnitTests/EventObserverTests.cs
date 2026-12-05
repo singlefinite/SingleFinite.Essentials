@@ -393,8 +393,7 @@ public class EventObserverTests(TestContext testContext)
     {
         var dispatcherThreadId = -1;
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
         await scope.RunAsync(
             action: () => dispatcherThreadId = Environment.CurrentManagedThreadId
@@ -442,16 +441,13 @@ public class EventObserverTests(TestContext testContext)
 
         var observedErrors = 0;
 
-        var dispatcher = new DedicatedThreadDispatcher();
-
         var observableSource = new EventObservableSource<ExampleArgs>();
         var observable = observableSource.Observable;
 
         var observer = observable
             .Observe()
             .Debounce(
-                delay: TimeSpan.FromSeconds(1),
-                dispatcher: dispatcher
+                delay: TimeSpan.FromSeconds(1)
             )
             .OnEach(args => observedNames.Add(args.Name));
 
@@ -516,13 +512,11 @@ public class EventObserverTests(TestContext testContext)
 
         var observableSource = new EventObservableSource<ExampleArgs>();
         var observable = observableSource.Observable;
-        var dispatcher = new DedicatedThreadDispatcher();
 
         var observer = observable
             .Observe()
             .ThrottleLatest(
-                limit: TimeSpan.FromMilliseconds(500),
-                dispatcher: dispatcher
+                limit: TimeSpan.FromMilliseconds(500)
             )
             .OnEach(args => observedNames.Add(args.Name)
             );

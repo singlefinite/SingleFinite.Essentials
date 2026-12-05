@@ -229,9 +229,7 @@ public class AsyncEventObservableTests(TestContext testContext)
     {
         var observedNames = new List<string>();
 
-        var scope = new TaskScope(
-            dispatcher: new DedicatedThreadDispatcher()
-        );
+        var scope = new TaskScope();
 
         var observableSource = new AsyncEventObservableSource<ExampleArgs>();
         var observable = observableSource.Observable;

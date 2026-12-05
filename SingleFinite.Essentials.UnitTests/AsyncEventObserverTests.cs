@@ -402,8 +402,7 @@ public class AsyncEventObserverTests(TestContext testContext)
     {
         var dispatcherThreadId = -1;
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
         await scope.RunAsync(
             action: () => dispatcherThreadId = Environment.CurrentManagedThreadId
@@ -440,8 +439,7 @@ public class AsyncEventObserverTests(TestContext testContext)
         var observedNames = new List<string>();
 
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
 
         var observableSource = new AsyncEventObservableSource<ExampleArgs>();
@@ -555,8 +553,7 @@ public class AsyncEventObserverTests(TestContext testContext)
         var observable = observableSource.Observable;
 
         var scope = new TaskScope(
-            parentCancellationToken: testContext.CancellationToken,
-            dispatcher: new DedicatedThreadDispatcher()
+            parentCancellationToken: testContext.CancellationToken
         );
 
         var observer = observable
