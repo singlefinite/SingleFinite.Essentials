@@ -34,11 +34,19 @@ public static class ITaskJobExtensions
         /// <returns>
         /// A task that completes when the job task completes but without
         /// throwing an exception if the job task completes with an error.
+        /// Errors raised while requesting cancellation are propagated after
+        /// the job completes.
         /// </returns>
-        public Task CancelAndJoinAsync()
+        public async Task CancelAndJoinAsync()
         {
-            job.Cancel();
-            return Task.WhenAny(job.Task);
+            try
+            {
+                job.Cancel();
+            }
+            finally
+            {
+                await Task.WhenAny(job.Task).ConfigureAwait(false);
+            }
         }
     }
 }

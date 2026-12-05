@@ -33,11 +33,19 @@ public static class ICancelableTaskScopeExtensions
         /// </summary>
         /// <returns>
         /// A task that completes when the scope task completes.
+        /// Errors raised while requesting cancellation are propagated after
+        /// the scope completes.
         /// </returns>
-        public Task CancelAndJoinAsync()
+        public async Task CancelAndJoinAsync()
         {
-            scope.Cancel();
-            return Task.WhenAny(scope.Task);
+            try
+            {
+                scope.Cancel();
+            }
+            finally
+            {
+                await Task.WhenAny(scope.Task).ConfigureAwait(false);
+            }
         }
     }
 }

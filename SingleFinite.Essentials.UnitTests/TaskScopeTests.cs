@@ -25,6 +25,42 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TaskScopeTests(TestContext testContext)
 {
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CancelAndJoinAsync_Waits_When_Cancellation_Callback_Throws(bool cancelScope)
+    {
+        using var scope = new TaskScope();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new InvalidOperationException("Cancellation callback failed.");
+        var job = scope.Run(async () =>
+        {
+            await release.Task;
+            return 42;
+        });
+        var token = cancelScope ? scope.CancellationToken : job.CancellationToken;
+        using var registration = token.Register(() => throw failure);
+
+        Task join;
+        try
+        {
+            join = cancelScope ? scope.CancelAndJoinAsync() : job.CancelAndJoinAsync();
+            Assert.IsFalse(join.IsCompleted);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        var exception = await Assert.ThrowsExactlyAsync<AggregateException>(() =>
+            join.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+
+        Assert.AreSame(failure, exception.InnerException);
+        Assert.IsTrue(job.Task.IsCompleted);
+        if (cancelScope)
+            Assert.IsTrue(scope.Task.IsCompleted);
+    }
+
+    [TestMethod]
     public async Task Scope_Completion_Continuation_Can_Wait_For_Another_Registry_Call()
     {
         using var scope = new TaskScope();
