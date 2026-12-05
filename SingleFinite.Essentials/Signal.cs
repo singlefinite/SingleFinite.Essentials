@@ -31,7 +31,7 @@ public class Signal
     /// <summary>
     /// The underlying source for the task used to wait.
     /// </summary>
-    private TaskCompletionSource _source = new();
+    private TaskCompletionSource _source = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     #endregion
 
@@ -42,7 +42,7 @@ public class Signal
     /// </summary>
     public void Set()
     {
-        _source.TrySetResult();
+        Volatile.Read(ref _source).TrySetResult();
     }
 
     /// <summary>
@@ -50,17 +50,22 @@ public class Signal
     /// </summary>
     public void Reset()
     {
-        if (!_source.Task.IsCompleted)
+        var source = Volatile.Read(ref _source);
+        if (!source.Task.IsCompleted)
             return;
 
-        _source = new();
+        Interlocked.CompareExchange(
+            ref _source,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+            source
+        );
     }
 
     /// <summary>
     /// Callers can await this method to wait for the signal to be set.
     /// </summary>
     /// <returns>A task that completes when the signal has been set.</returns>
-    public Task WatchAsync() => _source.Task;
+    public Task WatchAsync() => Volatile.Read(ref _source).Task;
 
     #endregion
 }
