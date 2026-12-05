@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -79,13 +79,13 @@ internal class EventObserverCombine : IEventObserver
     /// </summary>
     private void OnDispose()
     {
-        foreach (var observer in _combinedObservers)
-            observer.Dispose();
-
         foreach (var observer in _observers)
             observer.Disposed -= Dispose;
 
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(
+            Disposed,
+            _combinedObservers.Select(observer => (Action)observer.Dispose)
+        );
     }
 
     #endregion
@@ -166,13 +166,13 @@ internal class EventObserverCombine<TArgs> : IEventObserver<TArgs>
     /// </summary>
     private void OnDispose()
     {
-        foreach (var observer in _combinedObservers)
-            observer.Dispose();
-
         foreach (var observer in _observers)
             observer.Disposed -= Dispose;
 
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(
+            Disposed,
+            _combinedObservers.Select(observer => (Action)observer.Dispose)
+        );
     }
 
     #endregion

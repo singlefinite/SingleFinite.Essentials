@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -91,7 +91,7 @@ internal class EventObserverEventSource<TEventDelegate> : IEventObserver
     private void OnDispose()
     {
         _unregister(_handler);
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(Disposed);
     }
 
     /// <summary>
@@ -183,7 +183,7 @@ internal class EventObserverEventSource<TEventDelegate, TArgs> : IEventObserver<
     private void OnDispose()
     {
         _unregister(_handler);
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(Disposed);
     }
 
     /// <summary>

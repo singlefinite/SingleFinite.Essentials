@@ -25,6 +25,28 @@ namespace SingleFinite.Essentials.UnitTests;
 public class EventObserverTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Throwing_Disposed_Handler_Does_Not_Skip_Debounce_Cleanup()
+    {
+        var source = new EventObservableSource();
+        using var root = source.Observable.Observe();
+        var failure = new InvalidOperationException("Disposal handler failed.");
+        root.Disposed += () => throw failure;
+        using var debounced = root.Debounce(TimeSpan.FromMilliseconds(250));
+        var invoked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var childDisposed = false;
+        debounced.Next += () => invoked.TrySetResult();
+        debounced.Disposed += () => childDisposed = true;
+
+        source.Emit();
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(root.Dispose);
+
+        Assert.AreSame(failure, exception);
+        Assert.IsTrue(childDisposed);
+        await Assert.ThrowsExactlyAsync<TimeoutException>(() =>
+            invoked.Task.WaitAsync(TimeSpan.FromMilliseconds(500), testContext.CancellationToken));
+    }
+
+    [TestMethod]
     public void ForEach_Runs_As_Expected()
     {
         var observedCount = 0;

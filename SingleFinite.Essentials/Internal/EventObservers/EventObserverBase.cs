@@ -1,4 +1,4 @@
-﻿// MIT License
+// MIT License
 // Copyright (c) 2026 Single Finite
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy 
@@ -69,9 +69,7 @@ internal abstract class EventObserverBase : IEventObserver
         _parent.Next -= OnParentNext;
         _parent.Disposed -= OnParentDisposed;
 
-        OnDispose();
-
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(Disposed, [OnDispose]);
     }
 
     /// <summary>
@@ -166,9 +164,7 @@ internal abstract class EventObserverBase<TArgs> : IEventObserver<TArgs>
         _parent.NextWithArgs -= OnParentNext;
         _parent.Disposed -= OnParentDisposed;
 
-        OnDispose();
-
-        Disposed?.Invoke();
+        ObserverDisposal.Notify(Disposed, [OnDispose]);
     }
 
     /// <summary>
