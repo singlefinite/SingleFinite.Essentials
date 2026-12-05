@@ -29,9 +29,10 @@ namespace SingleFinite.Essentials;
 public static class TaskExtensions
 {
     /// <summary>
-    /// When an exception is thrown this method will return the exception from
-    /// the Tasks exception property instead of the thrown task.  This is useful
-    /// when using with Task.WhenAll to return the AggregateException.
+    /// When more than one exception is thrown this method will return the
+    /// exception from the Tasks exception property instead of the thrown task.
+    /// This is useful when using with Task.WhenAll to return the
+    /// AggregateException.
     /// </summary>
     /// <param name="source">The object to extend.</param>
     /// <returns>
