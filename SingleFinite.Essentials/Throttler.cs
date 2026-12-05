@@ -52,16 +52,10 @@ public sealed class Throttler
         TimeSpan limit
     )
     {
-        var now = DateTimeOffset.UtcNow;
-        var elapsed = now - _lastAction;
-
-        if (elapsed is { } sinceLastAction && sinceLastAction < limit)
-            return new(IsThrottled: true, Elapsed: sinceLastAction);
-
-        _lastAction = now;
-        action();
-
-        return new(IsThrottled: false, Elapsed: elapsed ?? TimeSpan.Zero);
+        var result = CreateThrottleResult(limit);
+        if (!result.IsThrottled)
+            action();
+        return result;
     }
 
     /// <summary>
@@ -78,6 +72,19 @@ public sealed class Throttler
         TimeSpan limit
     )
     {
+        var result = CreateThrottleResult(limit);
+        if (!result.IsThrottled)
+            await func();
+        return result;
+    }
+
+    /// <summary>
+    /// Create the throttle result.
+    /// </summary>
+    /// <param name="limit">The limit.</param>
+    /// <returns>The throttle result.</returns>
+    private ThrottleResult CreateThrottleResult(TimeSpan limit)
+    {
         var now = DateTimeOffset.UtcNow;
         var elapsed = now - _lastAction;
 
@@ -85,8 +92,6 @@ public sealed class Throttler
             return new(IsThrottled: true, Elapsed: sinceLastAction);
 
         _lastAction = now;
-        await func();
-
         return new(IsThrottled: false, Elapsed: elapsed ?? TimeSpan.Zero);
     }
 
