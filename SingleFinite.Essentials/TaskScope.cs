@@ -187,10 +187,17 @@ public sealed class TaskScope : ICancelableTaskScope, IDisposable
         if (exception is AggregateException aggregate && aggregate.InnerExceptions.Count == 1)
             unwrappedException = aggregate.InnerExceptions[0];
 
-        _exceptionHandler?.Handle(
-            exception: unwrappedException,
-            message: "An uncaught exception was thrown within a task job."
-        );
+        try
+        {
+            _exceptionHandler?.Handle(
+                exception: unwrappedException,
+                message: "An uncaught exception was thrown within a task job."
+            );
+        }
+        catch (Exception handlerFailure)
+        {
+            throw new AggregateException(exception, handlerFailure);
+        }
     }
 
     /// <summary>

@@ -25,6 +25,23 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TaskScopeTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Job_Preserves_Original_Failure_When_Exception_Handler_Throws()
+    {
+        var jobFailure = new InvalidOperationException("Job failed.");
+        var handlerFailure = new ArgumentException("Exception handler failed.");
+        using var scope = new TaskScope(exceptionHandler: new ThrowingExceptionHandler(handlerFailure));
+
+        var job = scope.Run(() => Task.FromException<int>(jobFailure));
+
+        var exception = await Assert.ThrowsExactlyAsync<AggregateException>(() =>
+            job.Task.WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken));
+        Assert.AreSequenceEqual(
+            [jobFailure, handlerFailure],
+            exception.InnerExceptions.ToArray()
+        );
+    }
+
+    [TestMethod]
     public async Task Canceling_A_Job_Does_Not_Report_Expected_Cancellation_As_An_Error()
     {
         var handler = new ExceptionHandlerObserver(handleReturn: true);
@@ -495,6 +512,11 @@ public class TaskScopeTests(TestContext testContext)
         job.Cancel();
 
         Assert.IsFalse(job.CancellationToken.IsCancellationRequested);
+    }
+
+    private sealed class ThrowingExceptionHandler(Exception failure) : IExceptionHandler
+    {
+        public bool Handle(Exception? exception, string? message = null) => throw failure;
     }
 
     private class ExceptionHandlerObserver(bool handleReturn) : IExceptionHandler
