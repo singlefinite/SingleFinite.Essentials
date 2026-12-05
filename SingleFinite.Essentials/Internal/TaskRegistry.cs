@@ -47,7 +47,8 @@ internal class TaskRegistry
     /// Source for task that is completed when this registry has been closed
     /// and all remaining tasks have been completed.
     /// </summary>
-    private readonly TaskCompletionSource _taskCompletionSource = new();
+    private readonly TaskCompletionSource _taskCompletionSource =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     #endregion
 

@@ -25,6 +25,27 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TaskScopeTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Scope_Completion_Continuation_Can_Wait_For_Another_Registry_Call()
+    {
+        using var scope = new TaskScope();
+        var continuationResult = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        scope.Task.ConfigureAwait(false).GetAwaiter().UnsafeOnCompleted(() =>
+        {
+            var submission = Task.Run(() => scope.Run(() => Task.FromResult(42)));
+            var completed = Task.WhenAny(submission, Task.Delay(TimeSpan.FromSeconds(3)))
+                .GetAwaiter().GetResult();
+            continuationResult.SetResult(completed == submission && submission.IsCompletedSuccessfully);
+        });
+
+        scope.Cancel();
+
+        Assert.IsTrue(await continuationResult.Task.WaitAsync(
+            TimeSpan.FromSeconds(5), testContext.CancellationToken));
+    }
+
+    [TestMethod]
     public async Task Scope_Completes_While_Calling_Scheduler_Is_Occupied()
     {
         var schedulers = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default);
