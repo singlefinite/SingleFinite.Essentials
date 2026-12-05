@@ -25,6 +25,25 @@ namespace SingleFinite.Essentials.UnitTests;
 public class TaskScopeTests(TestContext testContext)
 {
     [TestMethod]
+    public async Task Canceling_A_Job_Does_Not_Report_Expected_Cancellation_As_An_Error()
+    {
+        var handler = new ExceptionHandlerObserver(handleReturn: true);
+        using var scope = new TaskScope(
+            dispatcher: new CurrentContextDispatcher(),
+            exceptionHandler: handler);
+        var job = scope.Run(async () =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, TaskContext.CancellationToken);
+            return 42;
+        });
+
+        await job.CancelAndJoinAsync().WaitAsync(TimeSpan.FromSeconds(5), testContext.CancellationToken);
+
+        Assert.IsTrue(job.Task.IsCanceled);
+        Assert.IsEmpty(handler.Entries);
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task CancelAndJoinAsync_Waits_When_Cancellation_Callback_Throws(bool cancelScope)

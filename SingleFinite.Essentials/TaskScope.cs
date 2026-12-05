@@ -164,7 +164,10 @@ public sealed class TaskScope : ICancelableTaskScope, IDisposable
                     cancellationToken: job.CancellationToken
                 );
             }
-            catch (Exception ex)
+            catch (Exception ex) when (
+                ex is not OperationCanceledException cancellation ||
+                cancellation.CancellationToken != job.CancellationToken ||
+                !job.CancellationToken.IsCancellationRequested)
             {
                 HandleTaskJobException(ex);
                 throw;
